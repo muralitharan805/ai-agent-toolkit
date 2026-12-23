@@ -1,0 +1,32 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "vps-cicd",
+  "displayName": "VPS CI/CD Pipeline",
+  "version": "1.0.0",
+  "description": "End-to-end GitHub Actions CI/CD bundle combining PR quality gates, multi-mode Compose validation, offline smoke tests, Trivy scans, zero-VPS Buildx SHA deploys, and sops-age runtime secret decryption.",
+  "skills": [
+    "shared/ci-pr-quality-gates",
+    "infra/github-actions/cd-vps-docker-deploy",
+    "infra/sops-age"
+  ],
+  "rules": [
+    "shared/ci-pr-quality-gates/rules/ci-pr-quality-gates-rules.md",
+    "infra/sops-age/rules/sops-age-rules.md"
+  ],
+  "author": {
+    "name": "ai-agent-toolkit",
+    "url": "https://github.com/muralitharan805/ai-agent-toolkit"
+  },
+  "license": "MIT",
+  "keywords": [
+    "ci",
+    "cd",
+    "github-actions",
+    "vps",
+    "docker-compose",
+    "trivy",
+    "sops",
+    "age",
+    "plugin"
+  ]
+}

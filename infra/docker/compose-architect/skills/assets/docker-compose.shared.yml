@@ -1,13 +1,20 @@
 # ==============================================================================
-# Standalone Backing Infrastructure Services (PostgreSQL + Redis)
+# Standalone Backing Infrastructure Overlay (Modes A & D)
+# DB port 5432 stays internal to `internal_net` (no host port clash).
+# Optional cache service uses profile `cache` (`--profile cache`).
 # ==============================================================================
 services:
+  app:
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   postgres:
-    image: pgvector/pgvector:pg16
+    image: ${POSTGRES_IMAGE:-postgres:17-alpine}
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
       POSTGRES_DB: ${DB_NAME:-app_db}
     volumes:
       - pg_data:/var/lib/postgresql/data
@@ -21,15 +28,16 @@ services:
       start_period: 10s
 
   redis:
-    image: redis:7-alpine
+    profiles: ["cache"]
+    image: ${REDIS_IMAGE:-redis:7-alpine}
     restart: unless-stopped
-    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}"]
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD when cache profile is enabled}"]
     volumes:
       - redis_data:/data
     networks:
       - internal_net
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping"]
       interval: 10s
       timeout: 3s
       retries: 3
@@ -40,7 +48,3 @@ volumes:
     driver: local
   redis_data:
     driver: local
-
-networks:
-  internal_net:
-    driver: bridge

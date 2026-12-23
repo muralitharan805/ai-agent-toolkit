@@ -20,7 +20,7 @@ from typing import Any, Iterable
 MANIFEST_FILENAME = ".toolkit-manifest.json"
 MANIFEST_VERSION = 2
 SUPPORTED_VERSIONS = {1, 2}
-RULE_ROOTS = {"frameworks", "infra", "shared", "domains", "tools"}
+RULE_ROOTS = {"frameworks", "infra", "shared", "domains", "tools", "plugins"}
 
 
 def check_destination(path: Path, *, directory: bool | None = None) -> Path:

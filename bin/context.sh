@@ -4,6 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 TOOLKIT_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd -P)"
 MANIFEST_HELPER="${SCRIPT_DIR}/toolkit_manifest.py"
+PLUGIN_COMPILER="${SCRIPT_DIR}/plugin_compiler.py"
 
 MODE="workspace"
 TARGET_DIR="."
@@ -20,7 +21,11 @@ EXPORT_COPY=false
 EXPORT_SCRIPT="${TOOLKIT_ROOT}/tools/packagers/export-skills/skills/scripts/export_skills.py"
 SELECTORS=()
 AGGREGATED_RULE_FILES=()
+PLUGIN_RULE_FILES=()
 INSTRUCTIONS_FILE=""
+PLUGIN_INSTRUCTIONS_FILE=""
+PLUGIN_INSTRUCTIONS_AGGREGATE=""
+PLUGIN_MANIFEST_ROOT=""
 START_TAG="<!-- AGENT_TOOLKIT_START -->"
 END_TAG="<!-- AGENT_TOOLKIT_END -->"
 
@@ -88,6 +93,9 @@ Selectors:
   context.sh -w angular/core --tool codex --target ~/work/app
   context.sh -w frameworks/angular --target ~/work/app
   context.sh -w tools/generators/generate-skill --target ~/work/toolkit-dev
+  context.sh -w plugins/docker-ops --tool antigravity --target ~/work/app
+  context.sh -w plugins/docker-ops --tool claude --target ~/work/app
+  context.sh -w plugins/docker-ops --tool codex --target ~/work/app
   context.sh -g shared/security-baseline --tool antigravity
   context.sh -g --tool codex
   context.sh -e shared/thanglish-mentor-persona --tool both
@@ -293,20 +301,33 @@ setup_scope_paths() {
         TARGET_RULES_DIR="${MANIFEST_ROOT}/rules"
         TARGET_WORKFLOWS_DIR="${MANIFEST_ROOT}/workflows"
         TARGET_PLUGINS_DIR="${MANIFEST_ROOT}/plugins"
+        PLUGIN_MANIFEST_ROOT="$MANIFEST_ROOT"
         ;;
-      codex|cursor)
+      codex)
+        MANIFEST_ROOT="${project_root}/${SHARED_WORKSPACE_ROOT}"
+        TARGET_SKILLS_DIR="${MANIFEST_ROOT}/skills"
+        TARGET_RULES_DIR=""
+        TARGET_WORKFLOWS_DIR=""
+        TARGET_PLUGINS_DIR="${project_root}/.codex/plugins"
+        PLUGIN_MANIFEST_ROOT="${project_root}/.codex"
+        ;;
+      cursor)
         MANIFEST_ROOT="${project_root}/${SHARED_WORKSPACE_ROOT}"
         TARGET_SKILLS_DIR="${MANIFEST_ROOT}/skills"
         TARGET_RULES_DIR=""
         TARGET_WORKFLOWS_DIR=""
         TARGET_PLUGINS_DIR=""
+        PLUGIN_MANIFEST_ROOT=""
         ;;
       claude)
         MANIFEST_ROOT="${project_root}/${CLAUDE_WORKSPACE_ROOT}"
         TARGET_SKILLS_DIR="${MANIFEST_ROOT}/skills"
         TARGET_RULES_DIR=""
         TARGET_WORKFLOWS_DIR=""
-        TARGET_PLUGINS_DIR=""
+        TARGET_PLUGINS_DIR="${MANIFEST_ROOT}/plugins"
+        PLUGIN_MANIFEST_ROOT="$MANIFEST_ROOT"
+        PLUGIN_INSTRUCTIONS_FILE="${project_root}/CLAUDE.md"
+        PLUGIN_INSTRUCTIONS_AGGREGATE="claude_rules"
         ;;
     esac
     if [[ "$TARGET_TOOL" == "codex" ]]; then
@@ -325,6 +346,7 @@ setup_scope_paths() {
         TARGET_WORKFLOWS_DIR="${ANTIGRAVITY_GLOBAL_WORKFLOWS}"
         TARGET_GLOBAL_WORKFLOWS_DIR="${ANTIGRAVITY_GLOBAL_GLOBAL_WORKFLOWS}"
         TARGET_PLUGINS_DIR="${ANTIGRAVITY_GLOBAL_PLUGINS}"
+        PLUGIN_MANIFEST_ROOT="$MANIFEST_ROOT"
         INSTRUCTIONS_FILE="${ANTIGRAVITY_GLOBAL_RULES_FILE}"
         INSTRUCTIONS_MANIFEST_ROOT="$MANIFEST_ROOT"
         INSTRUCTIONS_AGGREGATE="gemini_rules"
@@ -333,8 +355,9 @@ setup_scope_paths() {
         MANIFEST_ROOT="${HOME}/.agents"
         TARGET_SKILLS_DIR="${MANIFEST_ROOT}/skills"
         TARGET_WORKFLOWS_DIR=""
-        TARGET_PLUGINS_DIR=""
         INSTRUCTIONS_MANIFEST_ROOT="${CODEX_HOME:-${HOME}/.codex}"
+        TARGET_PLUGINS_DIR="${INSTRUCTIONS_MANIFEST_ROOT}/plugins"
+        PLUGIN_MANIFEST_ROOT="$INSTRUCTIONS_MANIFEST_ROOT"
         INSTRUCTIONS_FILE="${INSTRUCTIONS_MANIFEST_ROOT}/AGENTS.md"
         INSTRUCTIONS_AGGREGATE="agents_rules"
         ;;
@@ -342,7 +365,10 @@ setup_scope_paths() {
         MANIFEST_ROOT="$CLAUDE_GLOBAL_ROOT"
         TARGET_SKILLS_DIR="${MANIFEST_ROOT}/skills"
         TARGET_WORKFLOWS_DIR=""
-        TARGET_PLUGINS_DIR=""
+        TARGET_PLUGINS_DIR="${MANIFEST_ROOT}/plugins"
+        PLUGIN_MANIFEST_ROOT="$MANIFEST_ROOT"
+        PLUGIN_INSTRUCTIONS_FILE="${MANIFEST_ROOT}/CLAUDE.md"
+        PLUGIN_INSTRUCTIONS_AGGREGATE="claude_rules"
         ;;
     esac
     SCOPE_LABEL="global:${INSTRUCTIONS_MANIFEST_ROOT:-$MANIFEST_ROOT} (${TARGET_TOOL})"
@@ -377,12 +403,15 @@ PY
     --file "$MANIFEST_ROOT/.toolkit-manifest.json")
   local destination
   for destination in "$MANIFEST_ROOT" "$TARGET_SKILLS_DIR" "${TARGET_RULES_DIR:-}" \
-    "${TARGET_WORKFLOWS_DIR:-}" "${TARGET_PLUGINS_DIR:-}" "${MIRROR_SKILLS_DIR:-}" \
+    "${TARGET_WORKFLOWS_DIR:-}" "${MIRROR_SKILLS_DIR:-}" \
     "${TARGET_GLOBAL_WORKFLOWS_DIR:-}" "${INSTRUCTIONS_MANIFEST_ROOT:-}"; do
     if [[ -n "$destination" ]]; then
       check+=(--directory "$destination")
     fi
   done
+  if [[ "$TARGET_TOOL" == "antigravity" && -n "${TARGET_PLUGINS_DIR:-}" ]]; then
+    check+=(--directory "$TARGET_PLUGINS_DIR")
+  fi
   if [[ -n "$INSTRUCTIONS_FILE" ]]; then
     check+=(--file "$INSTRUCTIONS_FILE" --file "$INSTRUCTIONS_FILE.bak"
       --file "$INSTRUCTIONS_MANIFEST_ROOT/.toolkit-manifest.json")
@@ -391,7 +420,7 @@ PY
   mkdir -p "$MANIFEST_ROOT" "$TARGET_SKILLS_DIR"
   [[ -n "${TARGET_RULES_DIR:-}" ]] && mkdir -p "$TARGET_RULES_DIR"
   [[ -n "${TARGET_WORKFLOWS_DIR:-}" ]] && mkdir -p "$TARGET_WORKFLOWS_DIR"
-  [[ -n "${TARGET_PLUGINS_DIR:-}" ]] && mkdir -p "$TARGET_PLUGINS_DIR"
+  [[ "$TARGET_TOOL" == "antigravity" && -n "${TARGET_PLUGINS_DIR:-}" ]] && mkdir -p "$TARGET_PLUGINS_DIR"
   [[ -n "${MIRROR_SKILLS_DIR:-}" ]] && mkdir -p "$MIRROR_SKILLS_DIR"
   [[ -n "${TARGET_GLOBAL_WORKFLOWS_DIR:-}" ]] && mkdir -p "$TARGET_GLOBAL_WORKFLOWS_DIR"
   if [[ -n "${INSTRUCTIONS_MANIFEST_ROOT:-}" ]]; then
@@ -404,7 +433,13 @@ tool_supports_kind() {
   if [[ "$TARGET_TOOL" == "antigravity" ]]; then
     return 0
   fi
-  [[ "$kind" == "skill" ]]
+  if [[ "$kind" == "skill" ]]; then
+    return 0
+  fi
+  if [[ "$kind" == "plugin" && ( "$TARGET_TOOL" == "claude" || "$TARGET_TOOL" == "codex" ) ]]; then
+    return 0
+  fi
+  return 1
 }
 
 skip_unsupported() {
@@ -563,14 +598,112 @@ sync_single_workflow() {
   fi
 }
 
+append_plugin_rule() {
+  local rule_file="$1"
+  local existing
+  for existing in "${PLUGIN_RULE_FILES[@]:-}"; do
+    [[ "$existing" == "$rule_file" ]] && return 0
+  done
+  python3 "$MANIFEST_HELPER" check-rule --toolkit-root "$TOOLKIT_ROOT" --source "$rule_file"
+  PLUGIN_RULE_FILES+=("$rule_file")
+}
+
 sync_single_plugin() {
   local plugin_dir="$1"
   [[ -d "$plugin_dir" ]] || return 0
+  local name
+  name="$(basename "$plugin_dir")"
   if ! tool_supports_kind plugin; then
-    skip_unsupported plugin "$(basename "$plugin_dir")"
+    skip_unsupported plugin "$name"
     return 0
   fi
-  sync_managed_path "$plugin_dir" "${TARGET_PLUGINS_DIR}/$(basename "$plugin_dir")" plugin Plugin
+
+  local dest="${TARGET_PLUGINS_DIR}/${name}"
+  local mroot="${PLUGIN_MANIFEST_ROOT:-$MANIFEST_ROOT}"
+  python3 "$MANIFEST_HELPER" check-destinations \
+    --directory "$mroot" \
+    --directory "$TARGET_PLUGINS_DIR" \
+    --file "$mroot/.toolkit-manifest.json" \
+    --directory "$dest"
+  mkdir -p "$mroot" "$TARGET_PLUGINS_DIR"
+
+  local key state
+  key="$(python3 - "$mroot" "$dest" <<'PY'
+from pathlib import Path
+import sys
+root = Path(sys.argv[1]).expanduser().resolve()
+target = Path(sys.argv[2]).expanduser().resolve(strict=False)
+print(target.relative_to(root).as_posix())
+PY
+)"
+  state="$(python3 "$MANIFEST_HELPER" status \
+    --root "$mroot" \
+    --key "$key" \
+    --target "$dest" \
+    | python3 -c 'import json,sys; print(json.load(sys.stdin)["status"])')"
+
+  case "$state" in
+    missing) echo "  [Plugin:${TARGET_TOOL}] + ${name}" ;;
+    clean) echo "  [Plugin:${TARGET_TOOL}] ~ updating ${name}" ;;
+    unmanaged)
+      if [[ "$FORCE" != true ]]; then
+        echo "  [Plugin:${TARGET_TOOL}] Protected existing unmanaged ${name}; skipping."
+        return 0
+      fi
+      echo "  [Plugin:${TARGET_TOOL}] ! force replacing unmanaged ${name}"
+      ;;
+    modified)
+      if [[ "$FORCE" != true ]]; then
+        echo "  [Plugin:${TARGET_TOOL}] Local modifications detected in ${name}; skipping."
+        return 0
+      fi
+      echo "  [Plugin:${TARGET_TOOL}] ! force replacing modified ${name}"
+      ;;
+    *) fail "Unknown manifest state '$state' for plugin '$dest'." ;;
+  esac
+
+  local staging compile_json compile_status=0
+  staging="$(mktemp -d)"
+  compile_json="$(python3 "$PLUGIN_COMPILER" compile \
+    --plugin-dir "$plugin_dir" \
+    --toolkit-root "$TOOLKIT_ROOT" \
+    --tool "$TARGET_TOOL" \
+    --output-dir "$staging")" || compile_status=$?
+  if [[ "$compile_status" -ne 0 ]]; then
+    rm -rf "$staging"
+    fail "Failed to compile plugin '${name}' for '${TARGET_TOOL}'."
+  fi
+
+  rm -rf "$dest"
+  mkdir -p "$dest"
+  cp -R "$staging/." "$dest/"
+  rm -rf "$staging"
+
+  python3 "$MANIFEST_HELPER" record \
+    --root "$mroot" \
+    --key "$key" \
+    --target "$dest" \
+    --source "$plugin_dir" \
+    --toolkit-root "$TOOLKIT_ROOT" \
+    --kind plugin \
+    --scope "$MODE" \
+    --tool "$TARGET_TOOL" >/dev/null
+
+  local hint rule_path
+  hint="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["activation_hint"])' "$compile_json")"
+  hint="${hint//<emitted-path>/$dest}"
+  echo "  [Plugin:${TARGET_TOOL}] ℹ ${hint}"
+
+  if [[ "$TARGET_TOOL" == "codex" || "$TARGET_TOOL" == "claude" ]]; then
+    while IFS= read -r rule_path; do
+      [[ -n "$rule_path" ]] || continue
+      if [[ "$TARGET_TOOL" == "codex" ]]; then
+        append_aggregated_rule "$rule_path"
+      else
+        append_plugin_rule "$rule_path"
+      fi
+    done < <(python3 -c 'import json,sys; [print(r) for r in json.loads(sys.argv[1]).get("rules", [])]' "$compile_json")
+  fi
 }
 
 is_module_dir() {
@@ -641,6 +774,10 @@ dispatch_path() {
 
   [[ -d "$path" ]] || { echo "Warning: '$path' does not exist; skipped."; return; }
 
+  if [[ -f "$path/plugin.json" ]]; then
+    sync_single_plugin "$path"
+    return
+  fi
   if [[ -f "$path/SKILL.md" ]]; then
     if [[ "$(basename "$path")" == "skills" ]]; then
       sync_single_skill "$path" "$(basename "$(dirname "$path")")"
@@ -652,6 +789,19 @@ dispatch_path() {
   if is_module_dir "$path"; then
     sync_module_dir "$path"
     return
+  fi
+
+  if [[ -d "$path" && "$(basename "$path")" == "plugins" ]]; then
+    local p_entry found_p=0
+    for p_entry in "$path"/*; do
+      if [[ -d "$p_entry" && -f "$p_entry/plugin.json" ]]; then
+        sync_single_plugin "$p_entry"
+        found_p=1
+      fi
+    done
+    if [[ "$found_p" -eq 1 ]]; then
+      return
+    fi
   fi
 
   local module found=0
@@ -696,7 +846,7 @@ resolve_selector() {
   done < <(emit_pattern_matches "$TOOLKIT_ROOT/$selector")
 
   if [[ "${#candidates[@]}" -eq 0 ]]; then
-    for root in "${CONSUMER_ROOTS[@]}" tools; do
+    for root in "${CONSUMER_ROOTS[@]}" tools plugins; do
       while IFS= read -r candidate; do
         [[ -e "$candidate" ]] && candidates+=("$candidate")
       done < <(emit_pattern_matches "$TOOLKIT_ROOT/$root/$selector")
@@ -737,39 +887,53 @@ sync_all_consumer_context() {
   done
 }
 
-register_aggregated_rules() {
-  [[ -n "${INSTRUCTIONS_FILE:-}" ]] || return 0
-  [[ "${#AGGREGATED_RULE_FILES[@]}" -gt 0 ]] || return 0
+register_aggregated_rules_to() {
+  local mroot="$1" agg_name="$2"
+  shift 2
+  [[ $# -gt 0 ]] || return 0
 
   local -a cmd=(
     python3 "$MANIFEST_HELPER" aggregate-add
-    --root "$INSTRUCTIONS_MANIFEST_ROOT"
-    --name "$INSTRUCTIONS_AGGREGATE"
+    --root "$mroot"
+    --name "$agg_name"
     --toolkit-root "$TOOLKIT_ROOT"
     --validate-rules
   )
   local rule_file
-  for rule_file in "${AGGREGATED_RULE_FILES[@]}"; do
+  for rule_file in "$@"; do
     cmd+=(--source "$rule_file")
   done
   "${cmd[@]}" >/dev/null
 }
 
+register_aggregated_rules() {
+  if [[ -n "${INSTRUCTIONS_FILE:-}" && "${#AGGREGATED_RULE_FILES[@]}" -gt 0 ]]; then
+    register_aggregated_rules_to "$INSTRUCTIONS_MANIFEST_ROOT" "$INSTRUCTIONS_AGGREGATE" "${AGGREGATED_RULE_FILES[@]}"
+  fi
+  if [[ -n "${PLUGIN_INSTRUCTIONS_FILE:-}" && "${#PLUGIN_RULE_FILES[@]}" -gt 0 ]]; then
+    python3 "$MANIFEST_HELPER" check-destinations \
+      --file "$PLUGIN_INSTRUCTIONS_FILE" --file "$PLUGIN_INSTRUCTIONS_FILE.bak"
+    register_aggregated_rules_to "$MANIFEST_ROOT" "$PLUGIN_INSTRUCTIONS_AGGREGATE" "${PLUGIN_RULE_FILES[@]}"
+  fi
+}
+
 registered_rule_sources() {
+  local mroot="${1:-$INSTRUCTIONS_MANIFEST_ROOT}"
+  local agg_name="${2:-$INSTRUCTIONS_AGGREGATE}"
   python3 "$MANIFEST_HELPER" aggregate-list \
-    --root "$INSTRUCTIONS_MANIFEST_ROOT" \
+    --root "$mroot" \
     --toolkit-root "$TOOLKIT_ROOT" \
-    --name "$INSTRUCTIONS_AGGREGATE" \
+    --name "$agg_name" \
     | python3 -c 'import json,sys; [print(x) for x in json.load(sys.stdin)["sources"]]'
 }
 
-render_instructions() {
-  [[ -n "${INSTRUCTIONS_FILE:-}" ]] || return 0
+render_instructions_target() {
+  local target_file="$1" mroot="$2" agg_name="$3" mode="${4:-write}"
+  [[ -n "$target_file" ]] || return 0
 
-  local mode="${1:-write}"
   local sources temp=""
   if [[ "$mode" != "clear-check" ]]; then
-    sources="$(registered_rule_sources)" || return
+    sources="$(registered_rule_sources "$mroot" "$agg_name")" || return
   fi
   if [[ "$mode" == "write" ]]; then
     temp="$(mktemp)"
@@ -784,12 +948,12 @@ render_instructions() {
       strip_yaml_frontmatter "$source" >> "$temp"
       printf '\n\n' >> "$temp"
     else
-      echo "  [Global Rule] ! source missing: $source"
+      echo "  [Rule] ! source missing: $source"
     fi
   done <<< "${sources:-}"
 
   local render_status=0
-  python3 - "$INSTRUCTIONS_FILE" "$temp" "$START_TAG" "$END_TAG" "$mode" <<'PY' || render_status=$?
+  python3 - "$target_file" "$temp" "$START_TAG" "$END_TAG" "$mode" <<'PY' || render_status=$?
 from pathlib import Path
 import os
 import secrets
@@ -868,7 +1032,21 @@ PY
   [[ -z "$temp" ]] || rm -f "$temp"
   [[ "$render_status" -eq 0 ]] || return "$render_status"
   if [[ "$mode" == "write" ]]; then
-    echo "Instructions: reconciled toolkit block in $INSTRUCTIONS_FILE"
+    echo "Instructions: reconciled toolkit block in $target_file"
+  fi
+}
+
+render_instructions() {
+  local mode="${1:-write}"
+  if [[ -n "${INSTRUCTIONS_FILE:-}" ]]; then
+    render_instructions_target "$INSTRUCTIONS_FILE" "$INSTRUCTIONS_MANIFEST_ROOT" "$INSTRUCTIONS_AGGREGATE" "$mode"
+  fi
+  if [[ -n "${PLUGIN_INSTRUCTIONS_FILE:-}" ]]; then
+    if [[ "$mode" != "write" || -f "$PLUGIN_INSTRUCTIONS_FILE" || -n "$(registered_rule_sources "$MANIFEST_ROOT" "$PLUGIN_INSTRUCTIONS_AGGREGATE")" ]]; then
+      python3 "$MANIFEST_HELPER" check-destinations \
+        --file "$PLUGIN_INSTRUCTIONS_FILE" --file "$PLUGIN_INSTRUCTIONS_FILE.bak"
+      render_instructions_target "$PLUGIN_INSTRUCTIONS_FILE" "$MANIFEST_ROOT" "$PLUGIN_INSTRUCTIONS_AGGREGATE" "$mode"
+    fi
   fi
 }
 
@@ -907,6 +1085,9 @@ run_cleanup() {
     cmd+=(--tool "$TARGET_TOOL")
     if [[ "$TARGET_TOOL" != "antigravity" ]]; then
       cmd+=(--kind skill)
+      if [[ "$TARGET_TOOL" == "claude" ]]; then
+        cmd+=(--kind plugin)
+      fi
     fi
   fi
   local prefix
@@ -928,6 +1109,22 @@ for key in r["released"]:
 print(f"Cleanup complete. Remaining managed entries: {r['remaining']}")
 PY
 
+  if [[ -n "${PLUGIN_MANIFEST_ROOT:-}" && "$PLUGIN_MANIFEST_ROOT" != "$MANIFEST_ROOT" && -f "${PLUGIN_MANIFEST_ROOT}/.toolkit-manifest.json" ]]; then
+    local -a pcmd=(python3 "$MANIFEST_HELPER" clean --root "$PLUGIN_MANIFEST_ROOT" --tool "$TARGET_TOOL" --kind plugin)
+    [[ "$FORCE" == true ]] && pcmd+=(--force)
+    for prefix in "${prefixes[@]}"; do pcmd+=(--source-prefix "$prefix"); done
+    local poutput
+    poutput="$("${pcmd[@]}")"
+    python3 - "$poutput" <<'PY'
+import json, sys
+r = json.loads(sys.argv[1])
+for key in r["removed"]:
+    print(f"  [Clean:Plugin] - {key}")
+for key in r["modified"]:
+    print(f"  [Clean:Plugin] ! preserved locally modified {key}")
+PY
+  fi
+
   if [[ -n "${INSTRUCTIONS_FILE:-}" ]]; then
     local -a aggregate_cmd=(
       python3 "$MANIFEST_HELPER" aggregate-remove
@@ -938,6 +1135,19 @@ PY
       aggregate_cmd+=(--source-prefix "$prefix")
     done
     "${aggregate_cmd[@]}" >/dev/null
+  fi
+  if [[ -n "${PLUGIN_INSTRUCTIONS_FILE:-}" ]]; then
+    local -a pagg_cmd=(
+      python3 "$MANIFEST_HELPER" aggregate-remove
+      --root "$MANIFEST_ROOT"
+      --name "$PLUGIN_INSTRUCTIONS_AGGREGATE"
+    )
+    for prefix in "${prefixes[@]}"; do
+      pagg_cmd+=(--source-prefix "$prefix")
+    done
+    "${pagg_cmd[@]}" >/dev/null
+  fi
+  if [[ -n "${INSTRUCTIONS_FILE:-}" || -n "${PLUGIN_INSTRUCTIONS_FILE:-}" ]]; then
     render_instructions
   fi
 }

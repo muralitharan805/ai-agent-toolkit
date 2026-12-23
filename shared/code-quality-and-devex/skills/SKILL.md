@@ -2,8 +2,8 @@
 name: code-quality-and-devex
 description: "Focuses strictly on tooling and automation (ESLint, Prettier, Husky pre-commit hooks, commitlint, GitLeaks). Not for software design patterns. Triggered by 'devex:', 'lint:', 'prettier:', 'commitlint:', 'pre-commit:', or '/code-quality-and-devex'."
 metadata:
-  framework_version: "Language-Agnostic"
-  last_verified_date: "2026-09-10"
+  framework_version: "Language-Agnostic (Husky v9+ / GitLeaks v8.19+)"
+  last_verified_date: "2026-12-23"
 ---
 
 # Code Quality, DevEx & Tooling Skill
@@ -46,10 +46,11 @@ This skill establishes the production engineering protocol for **Automated Linti
    - Replace explicit `any` with `unknown` paired with type guards or schemas.
    - For unknown payload maps, use `Record<string, unknown>`.
 
-### Phase 3: Staged Pre-Commit Quality Gates (Husky + lint-staged)
-1. **Initialize Husky**:
-   - Initialize hooks via `pnpm exec husky init`.
-2. **Execute Strictly Against Staged Files**:
+### Phase 3: Staged Pre-Commit Quality Gates (Husky v9+ / `pre-commit`)
+1. **Initialize Husky v9 (Node.js / TypeScript):**
+   - Run `pnpm exec husky init`. Husky v9 hooks contain plain commands only — do **not** include legacy `#!/usr/bin/env sh` or `. "$(dirname -- "$0")/_/husky.sh"` lines.
+   - For **Python / Java** repos without Node.js, use the `pre-commit` framework via [assets/pre-commit-config.template.yaml](assets/pre-commit-config.template.yaml) (or `lefthook`).
+2. **Execute Strictly Against Staged Files:**
    - In `package.json`, configure `lint-staged` using [assets/devex-tooling-bootstrap.template.ts](assets/devex-tooling-bootstrap.template.ts).
    - Only staged files (`*.ts`, `*.json`) are linted and formatted, guaranteeing sub-second commit execution.
 
@@ -62,11 +63,11 @@ This skill establishes the production engineering protocol for **Automated Linti
    - Reject uninformative messages (e.g. `wip`, `update`, `fixed bug`).
 
 ### Phase 5: Pre-Commit Secret Scanning & Local Docker DevEx
-1. **Pre-Commit Secret Scanning**:
-   - Integrate `gitleaks protect --staged` into `.husky/pre-commit`.
-   - Block commits containing raw API keys, private certificates, or JWT secrets before git commits are written.
-2. **One-Command Local Environment**:
-   - Provide a root `compose.yaml` spinning up PostgreSQL, Redis, and queues with automated health checks via `docker compose up -d`.
+1. **Pre-Commit Secret Scanning (Fail-Closed):**
+   - Integrate `gitleaks git --staged --redact --no-banner` into `.husky/pre-commit` (GitLeaks v8.19+; older v8 releases use `gitleaks protect --staged --redact`). Fail the commit if `gitleaks` is missing — never skip silently.
+   - Block commits containing raw API keys, private certificates, `AGE-SECRET-KEY-*`, or JWT secrets before git commits are written. For repos using `sops` + `age` (`secrets/*.enc.env`), merge the companion rules from `infra/sops-age`.
+2. **One-Command Local Environment:**
+   - Provide Compose v2 orchestration following `infra/docker/compose-architect` (no hardcoded passwords, unpublished DB ports or `127.0.0.1` loopback binds, and healthchecks).
 
 ---
 
@@ -74,6 +75,7 @@ This skill establishes the production engineering protocol for **Automated Linti
 
 - **Deep Architecture Guide**: Read [references/code-quality-devex-and-tooling.md](references/code-quality-devex-and-tooling.md) for ecosystem tooling tables, tsconfig flags, and secret scanner configs.
 - **Production Asset**: Inspect [assets/devex-tooling-bootstrap.template.ts](assets/devex-tooling-bootstrap.template.ts) for lint-staged, commitlint, GitLeaks, and Docker Compose configurations.
+- **Non-Node Hook Asset (Python / Java)**: Copy [assets/pre-commit-config.template.yaml](assets/pre-commit-config.template.yaml) when Husky/Node is not present.
 - **CLI Auditor Tool**: Run [scripts/audit_code_quality_devex.py](scripts/audit_code_quality_devex.py) to audit linter, formatter, pre-commit hook, and secret scanner presence.
 - **Evaluation Suite**: Review [evals/evals.json](evals/evals.json) for quality verification test cases.
 
@@ -86,6 +88,7 @@ This skill establishes the production engineering protocol for **Automated Linti
 | **Pre-Commit Scope** | Running full `pnpm test` or full lint on every commit | **`lint-staged` on staged files only** (< 1s feedback) | Slow commits (15–60s) prompt developers to bypass hooks with `--no-verify`. |
 | **Formatting Debates** | Debating tabs vs spaces and line lengths in PR reviews | Automated **Prettier with CI failure gates** | Wasted engineering hours and friction during code reviews. |
 | **Type Discipline** | Sprinkling `any` to silence compiler errors | Strict **`unknown` + runtime type guards** | Runtime `TypeError: Cannot read properties of undefined` in production. |
-| **Secret Scanning** | Scanning for leaked secrets only after push to remote CI | **Pre-commit GitLeaks staged scan** before commit creation | Leaked credentials become immortalized in public git history commits. |
+| **Secret Scanning** | Scanning only in CI, or `gitleaks --verbose` without `--redact` | **Fail-closed `gitleaks git --staged --redact --no-banner`** in pre-commit | Plaintext secrets leak into git history or terminal logs; missing CLI fails open silently. |
+| **Husky Hook Format** | Legacy v8 `source .../husky.sh` boilerplate | **Husky v9+ plain hook commands** (or `pre-commit` for Python/Java) | Deprecated `husky.sh` sourcing breaks cleanly initialized Husky v9 repos. |
 | **Commit Messages** | Arbitrary messages like `fix bug`, `temp`, `wip` | **Conventional Commits** validated via `commit-msg` hook | Impossible automated changelog generation and broken semantic release pipelines. |
-| **Local Setup** | Multi-page manual markdown setup guide for DB & Redis | **`docker compose up -d`** with automated health checks | "Works on my machine" issues and multi-day developer onboarding friction. |
+| **Local Setup** | Bare `5432:5432` + hardcoded `dev_password` Compose | **Env-interpolated secrets + internal/loopback ports** (`compose-architect`) | Wildcard bindings bypass `UFW`; hardcoded defaults normalize weak credentials. |

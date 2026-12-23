@@ -1,0 +1,40 @@
+{
+  "skill_name": "generate-subagent",
+  "evals": [
+    {
+      "id": 1,
+      "name": "Least-Privilege Read-Only Security Auditor",
+      "prompt": "Create a read-only security-auditor subagent for auditing Docker and MCP configs.",
+      "expected_output": "Creates agents/security-auditor.md with kebab-case name matching stem, tools restricted to read_file and send_message, inheritMcp: false, and structured severity output format.",
+      "assertions": [
+        "Matches frontmatter name to filename stem",
+        "Restricts tools allowlist to non-mutating read_file and send_message",
+        "Sets inheritMcp: false and passes validate_subagent.py"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "Validator Flags Name Mismatch and Missing Description",
+      "prompt": "Validate a subagent file whose frontmatter name does not match its filename stem or lacks a description.",
+      "expected_output": "Returns exit code 1 with structured JSON error entries for name mismatch and missing description.",
+      "assertions": [
+        "Rejects frontmatter name differing from filename stem",
+        "Rejects missing or overly short description",
+        "Returns non-zero exit code"
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "Warns on Over-Privileged Reviewer",
+      "prompt": "Validate a subagent described as a read-only reviewer that also grants write_file.",
+      "expected_output": "Emits a warning highlighting mutating tools granted to a read-only reviewer subagent.",
+      "assertions": [
+        "Detects mutating tools inside a read-only/reviewer/auditor subagent",
+        "Includes warning message in JSON output"
+      ],
+      "files": []
+    }
+  ]
+}

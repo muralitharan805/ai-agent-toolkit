@@ -1,15 +1,17 @@
 # ==============================================================================
-# Local Development Overrides (Auto-merged by 'docker compose up')
+# Local Development Overlay (ALWAYS include explicitly via `-f docker-compose.override.yml`)
+# Never copy or invoke this file on staging or production VPS hosts.
+# Adapt command, cache mount, env flag, and debug port for Node / Python / Java.
 # ==============================================================================
 services:
   app:
     build:
       target: builder
-    command: pnpm run start:dev
+    command: ${DEV_COMMAND:-pnpm run start:dev}
     environment:
-      - NODE_ENV=development
+      NODE_ENV: development
     volumes:
       - .:/app
-      - /app/node_modules
+      - ${DEV_DEPS_VOLUME:-/app/node_modules}
     ports:
-      - "${DEBUG_PORT:-9229}:9229"
+      - "${BIND_HOST:-127.0.0.1}:${DEBUG_PORT:-9229}:${DEBUG_PORT:-9229}"

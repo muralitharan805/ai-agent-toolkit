@@ -12,9 +12,10 @@
 </form>
 <p id="pair-error" role="alert" hidden></p>
 </section>
-<aside><a class="brand" href="/">◈ <span>SeyaliCraft<small>CONTEXT MANAGER</small></span></a><div class="nav active">▦ &nbsp; Context library</div><div class="sidebar-label">YOUR WORKSPACE</div><div id="project-list"></div><button id="add-project" class="outline">＋ Target directory</button><button id="open-installed" class="outline" disabled>Installed context</button><button id="open-global" class="outline" disabled>Global sync</button><div class="local-note"><span class="dot"></span> Running locally<small>Your files stay on this machine.</small></div></aside>
+<aside><a class="brand" href="/">◈ <span>SeyaliCraft<small>CONTEXT MANAGER</small></span></a><div class="nav active">▦ &nbsp; Context library</div><div class="sidebar-label">YOUR WORKSPACE</div><div id="project-list"></div><button id="add-project" class="outline">＋ Target directory</button><button id="open-plugin-builder" class="outline" disabled>＋ Build plugin</button><button id="open-installed" class="outline" disabled>Installed context</button><button id="open-global" class="outline" disabled>Global sync</button><div class="local-note"><span class="dot"></span> Running locally<small>Your files stay on this machine.</small></div></aside>
 <main><header><div class="eyebrow">AI AGENT TOOLKIT / LIBRARY</div><button id="pair-disconnect" type="button" hidden>Disconnect</button><span class="badge">LOCAL WORKSPACE</span></header><section class="intro"><div><h1>The right context.<br><span>In every project.</span></h1><p>Explore your toolkit. Review every change. Sync with confidence.</p></div><div class="summary"><strong id="count">—</strong><span>reusable bundles</span></div></section>
-<section class="toolbar"><label class="search">⌕ <input id="search" type="search" placeholder="Search skills, frameworks, or capabilities…" aria-label="Search contexts"></label><select id="category" aria-label="Category"><option value="">All categories</option><option>frameworks</option><option>infra</option><option>shared</option><option>domains</option></select></section>
+<section class="toolbar"><label class="search">⌕ <input id="search" type="search" placeholder="Search skills, frameworks, or capabilities…" aria-label="Search contexts"></label><select id="category" aria-label="Category"><option value="">All categories</option></select></section>
+<div class="section-heading"><h2>Canonical plugins</h2><span id="plugin-results"></span></div><div id="plugin-catalog" class="cards plugin-cards"></div>
 <div class="section-heading"><h2>Context library</h2><span id="results"></span></div><div id="catalog" class="cards"></div><div id="empty" hidden>No matching contexts. Try another search.</div></main>
 <dialog id="installed-dialog" aria-labelledby="installed-title">
 <div class="dialog-head"><h2 id="installed-title">Installed context</h2><button class="close" aria-label="Close">×</button></div>
@@ -32,6 +33,7 @@
 </dialog>
 <dialog id="detail"><div class="dialog-head"><span class="eyebrow">BUNDLE DETAILS</span><button class="close" aria-label="Close">×</button></div><h2 id="detail-title"></h2><p id="detail-description"></p><code id="detail-path"></code>
 <button id="back-to-installed" type="button" hidden>Back to installed context</button>
+<button id="edit-plugin" type="button" hidden>Edit plugin</button>
 <section id="zip-downloads" aria-label="Skill ZIP exports">
 <div class="zip-downloads">
 <button type="button" data-zip="chatgpt">Download ChatGPT ZIP</button>
@@ -70,4 +72,45 @@
 <div class="folder-actions"><button id="folder-up" type="button">Parent folder</button><button id="folder-use" type="button">Use this folder</button></div>
 <div id="folder-list"></div>
 </section>
-<p id="project-error" role="alert" hidden></p><button type="submit">Save target directory</button></form></dialog><div id="notice" role="status" hidden></div></body></html>
+<p id="project-error" role="alert" hidden></p><button type="submit">Save target directory</button></form></dialog>
+<dialog id="plugin-builder-dialog" aria-labelledby="plugin-builder-title">
+<div class="dialog-head"><span class="eyebrow">PLUGIN BUILDER</span><button class="close" aria-label="Close">×</button></div>
+<h2 id="plugin-builder-title">Build a canonical plugin</h2>
+<p class="hint">Select skills and rules to generate a selector-based <code>plugins/&lt;name&gt;/plugin.json</code> (zero duplicate <code>SKILL.md</code> files).</p>
+<form id="plugin-builder-form">
+<div class="plugin-meta-grid">
+<div class="pb-name-row"><label>Plugin name (kebab-case)<input id="pb-name" name="name" required placeholder="docker-ops" pattern="[a-z0-9]+(-[a-z0-9]+)*"></label><button id="pb-load-existing" type="button">Load existing</button></div>
+<label>Display name<input id="pb-display-name" name="displayName" placeholder="Docker Ops"></label>
+<label>Version (semver)<input id="pb-version" name="version" value="1.0.0" required placeholder="1.0.0"></label>
+<label>Keywords (comma-separated)<input id="pb-keywords" name="keywords" placeholder="docker, compose, security"></label>
+</div>
+<label>Description<input id="pb-description" name="description" required placeholder="Reusable bundle of focused skills and rules."></label>
+<div class="pb-selectors">
+<div class="pb-column">
+<div class="pb-column-head"><h3>Skills</h3><span id="pb-skill-count">0 selected</span></div>
+<input id="pb-skill-search" type="search" placeholder="Filter skills…" aria-label="Filter skills">
+<div id="pb-skills-list" class="pb-checklist"></div>
+</div>
+<div class="pb-column">
+<div class="pb-column-head"><h3>Rules</h3><span id="pb-rule-count">0 selected</span></div>
+<input id="pb-rule-search" type="search" placeholder="Filter rules…" aria-label="Filter rules">
+<div id="pb-rules-list" class="pb-checklist"></div>
+</div>
+</div>
+<label class="pb-inline-check"><input id="pb-overwrite" type="checkbox"> Overwrite existing plugin with the same name</label>
+<div class="pb-actions">
+<button id="pb-preview-btn" type="button">Preview plugin &amp; budget</button>
+<button id="pb-save-btn" type="submit" disabled>Save plugin</button>
+</div>
+<p id="pb-error" role="alert" hidden></p>
+<section id="pb-preview-result" hidden>
+<div class="budget-card">
+<div class="budget-head"><strong>Context Rules Budget</strong><span id="pb-budget-text"></span></div>
+<div class="budget-track"><div id="pb-budget-bar" class="budget-fill"></div></div>
+<small id="pb-budget-note" class="hint"></small>
+</div>
+<ul id="pb-issues" class="pb-issues" hidden></ul>
+<details open><summary>Generated <code>plugin.json</code></summary><pre id="pb-manifest-json"></pre></details>
+</section>
+</form>
+</dialog><div id="notice" role="status" hidden></div></body></html>

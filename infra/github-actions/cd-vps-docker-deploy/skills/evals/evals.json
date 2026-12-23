@@ -1,0 +1,57 @@
+{
+  "skill_name": "cd-vps-docker-deploy",
+  "evals": [
+    {
+      "id": 1,
+      "name": "Two-Job Build-Push & Deploy Workflow with Supply-Chain Controls",
+      "prompt": "Scaffold a GitHub Actions CD workflow that builds and pushes an immutable Docker image with Buildx GHA cache and deploys it to a remote VPS over SSH with safe concurrency and timeouts.",
+      "expected_output": "Creates deploy.yml with permissions: contents: read, concurrency cancel-in-progress: false, workflow_dispatch, timeout-minutes, build-and-push job pushing github.sha tag, and deploy job using appleboy/ssh-action.",
+      "assertions": [
+        "Declares permissions: contents: read, workflow_dispatch, timeout-minutes, and concurrency with cancel-in-progress: false",
+        "Builds and pushes image with docker/build-push-action using GHA cache and immutable git commit SHA tag",
+        "Uses appleboy/ssh-action referencing SERVER_HOST, SERVER_USERNAME, SERVER_SSH_KEY, SERVER_PORT, and PROJECT_PATH",
+        "Documents SHA-pinning guidance for third-party GitHub Actions"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "Zero-VPS Compilation with Explicit 4-File Compose Order & Health Wait",
+      "prompt": "Configure the remote VPS deploy script to validate Docker Compose syntax, pull the pre-built image without building on the VPS, keep shared DB/Redis running, and wait for container health.",
+      "expected_output": "Uses set -eu, git pull --ff-only, explicit 4-file -f Compose chain starting with docker-compose.yml and ending with docker-compose.prod.yml, config --quiet, and up -d --no-deps --no-build --pull always --wait --wait-timeout 180.",
+      "assertions": [
+        "Starts remote script with set -eu and pulls repo via git pull --ff-only",
+        "Uses explicit 4-file Compose order starting with -f docker-compose.yml and including existing-infra, repo, and prod overlays",
+        "Validates merged config with config --quiet prior to rollout",
+        "Deploys using --no-deps --no-build --pull always --wait --wait-timeout 180 targeting the app service"
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "Optional Stateful Mount Preflight & sops-age Host Decrypt Hook",
+      "prompt": "Show how to protect a persistent uploads directory from silent mount-type drift during VPS deploys and integrate host-side sops-age secret decryption without baking .env into Docker images.",
+      "expected_output": "Documents/includes optional docker inspect volume-vs-bind preflight aborting on mismatch and optional sops decrypt secrets/prod.enc.env to tmpfs path with chmod 600.",
+      "assertions": [
+        "Provides optional preflight checking existing container mount type (volume vs bind) and bind realpath",
+        "Aborts deployment on unexpected mount mismatch rather than silently overwriting data",
+        "Shows optional host-side sops decrypt of secrets/prod.enc.env to tmpfs path with mode 600",
+        "Keeps age private keys out of Docker images and repository history"
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "Secrets Checklist, Non-Root SSH Hygiene & Disk Pruning",
+      "prompt": "Provide the GitHub secrets checklist for both VPS SSH and container registry build-and-push, enforce non-root deployer key hygiene, and prune dangling images post-deploy.",
+      "expected_output": "Documents SERVER_*, PROJECT_PATH, REGISTRY_* secrets, optional host-side SOPS_AGE_KEY_FILE note, Ed25519 dedicated deployer user, and appends docker image prune -f.",
+      "assertions": [
+        "Documents SERVER_HOST, SERVER_USERNAME, SERVER_SSH_KEY, SERVER_PORT, PROJECT_PATH, and REGISTRY_* secrets",
+        "Appends docker image prune -f cleanup command after successful rollout",
+        "Recommends dedicated Ed25519 deploy key and non-root deployer user",
+        "Avoids mutable production image tags"
+      ],
+      "files": []
+    }
+  ]
+}

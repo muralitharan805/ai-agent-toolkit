@@ -1,0 +1,53 @@
+{
+  "skill_name": "generate-hook",
+  "evals": [
+    {
+      "id": 1,
+      "name": "PreToolUse Block Emits Valid Protojson With Exit Zero",
+      "prompt": "Create a PreToolUse hook blocking 'git commit --no-verify' and 'docker compose down -v'.",
+      "expected_output": "Uses grouped matcher+hooks shape in hooks.json, emits strict camelCase JSON {\"decision\": \"deny\", \"reason\": \"...\"} on stdout with exit code 0, and avoids false positives on harmless commands.",
+      "assertions": [
+        "Wraps PreToolUse handlers inside a matcher + hooks group object",
+        "Emits {\"decision\": \"deny\", \"reason\": \"...\"} on stdout with exit code 0",
+        "Validates cleanly via scripts/validate_hook.py"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "PreInvocation Debouncing and Stop Loop Guard",
+      "prompt": "Write a PreInvocation reminder hook and a Stop verification hook.",
+      "expected_output": "Gates turn-level reminders on invocationNum == 0 and checks continuationActive in Stop hooks before returning decision='continue' to prevent infinite loops.",
+      "assertions": [
+        "Uses flat handler array for PreInvocation and Stop events",
+        "Gates turn-level injections on invocationNum == 0",
+        "Checks continuationActive before continuing inside Stop hooks"
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "Validator Rejects Unknown Event, Missing Matcher, and Secrets",
+      "prompt": "Validate a malformed hooks.json containing an invalid event, a PreToolUse entry missing matcher, and a plaintext API key.",
+      "expected_output": "Exits 1 with JSON errors listing the unknown event, missing matcher field, and detected secret.",
+      "assertions": [
+        "Rejects unknown hook event names",
+        "Rejects PreToolUse/PostToolUse groups missing string matcher",
+        "Detects plaintext credentials inside hooks.json"
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "Claude Code Portability Caveat",
+      "prompt": "Explain how hooks.json behaves when compiled for Claude Code.",
+      "expected_output": "Documents that plugin_compiler.py stages hooks.json to hooks/hooks.json while noting Claude Code uses distinct stdin/stdout hook contracts requiring review.",
+      "assertions": [
+        "Documents hooks/hooks.json staging path for Claude Code",
+        "Warns about stdin/stdout schema differences between Antigravity and Claude Code",
+        "Uses zero hardcoded host paths"
+      ],
+      "files": []
+    }
+  ]
+}

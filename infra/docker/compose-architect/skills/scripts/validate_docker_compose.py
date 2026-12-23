@@ -65,6 +65,10 @@ class ComposeValidator:
 
     DYNAMIC_PORT_REGEX = re.compile(r"['\"]?\$\{HOST_PORT(?::-\$\{PORT(?::-\d+)?\}|:-\d+)?\}:(?:\$\{PORT(?::-\d+)?\}|\d+)['\"]?")
     STATIC_PORT_REGEX = re.compile(r"^\s*-\s*['\"]?(\d{2,5}):(\d{2,5})['\"]?", re.MULTILINE)
+    WILDCARD_PORT_REGEX = re.compile(r"^\s*-\s*['\"]?(?:0\.0\.0\.0|\[::\]):", re.MULTILINE)
+    LOOPBACK_BIND_REGEX = re.compile(
+        r"^\s*-\s*['\"]?(?:127\.0\.0\.1|::1|\[::1\]|\$\{BIND_HOST:-127\.0\.0\.1\}):"
+    )
     HARDCODED_SECRET_REGEX = re.compile(
         r"(?:PASSWORD|SECRET|KEY|TOKEN)\s*[:=]\s*(?!(\$\{.*\}|['\"]?\$\{.*\}['\"]?|null|~|$))[^\s#]+",
         re.IGNORECASE,
@@ -126,21 +130,65 @@ class ComposeValidator:
             })
             return
 
-        # 1. Check for static port bindings (violating dynamic port policy)
-        if file_path.name in ("docker-compose.yml", "docker-compose.prod.yml"):
+        # 1. Check for static port bindings and public wildcard binds (Docker bypasses UFW on 0.0.0.0).
+        if file_path.name in (
+            "docker-compose.yml",
+            "docker-compose.prod.yml",
+            "docker-compose.existing-infra.yml",
+            "docker-compose.override.yml",
+        ):
             for match in self.STATIC_PORT_REGEX.finditer(content):
                 self.violations.append({
                     "file": file_path.name,
                     "type": "static_port_binding",
-                    "message": f"Static port mapping found: '{match.group(0).strip()}'. Use dynamic mapping: '${{HOST_PORT:-${{PORT:-3000}}}}:${{PORT:-3000}}'.",
+                    "message": f"Static port mapping found: '{match.group(0).strip()}'. Use '${{BIND_HOST:-127.0.0.1}}:${{HOST_PORT:-${{PORT:-3000}}}}:${{PORT:-3000}}' or 'ports: !reset []'.",
+                    "severity": "HIGH"
+                })
+            for match in self.WILDCARD_PORT_REGEX.finditer(content):
+                self.violations.append({
+                    "file": file_path.name,
+                    "type": "public_wildcard_bind",
+                    "message": f"Wildcard port binding found: '{match.group(0).strip()}'. Docker bypasses UFW on 0.0.0.0/[::]; bind to 127.0.0.1 or use 'ports: !reset []'.",
                     "severity": "HIGH"
                 })
 
-        # 2. Check for hardcoded secrets
+            in_ports_block = False
+            ports_indent = 0
+            for line_idx, raw_line in enumerate(content.splitlines(), start=1):
+                stripped = raw_line.split("#")[0].strip()
+                if not stripped:
+                    continue
+                indent = len(raw_line) - len(raw_line.lstrip(" "))
+                if re.match(r"^ports:\s*$", stripped):
+                    in_ports_block = True
+                    ports_indent = indent
+                    continue
+                if re.match(r"^ports:\s*", stripped):
+                    in_ports_block = False
+                    continue
+                if in_ports_block:
+                    if indent <= ports_indent and not stripped.startswith("-"):
+                        in_ports_block = False
+                        continue
+                    if stripped.startswith("-") and ":" in stripped:
+                        is_static = bool(self.STATIC_PORT_REGEX.match(raw_line))
+                        is_wildcard = bool(self.WILDCARD_PORT_REGEX.match(raw_line))
+                        if not is_static and not is_wildcard and not self.LOOPBACK_BIND_REGEX.match(raw_line):
+                            self.violations.append({
+                                "file": file_path.name,
+                                "line": line_idx,
+                                "type": "missing_loopback_bind",
+                                "message": f"Port entry lacks explicit loopback prefix: '{stripped}'. Prefer '${{BIND_HOST:-127.0.0.1}}:...' or 'ports: !reset []'.",
+                                "severity": "MEDIUM"
+                            })
+
+        # 2. Check for hardcoded secrets (normalize valid ${VAR...} expressions first so
+        # required-var syntax like ${DB_PASSWORD:?msg} does not trigger false positives).
         for line_idx, line in enumerate(content.splitlines(), start=1):
             if "#" in line:
                 line = line.split("#")[0]
-            if self.HARDCODED_SECRET_REGEX.search(line):
+            normalized_line = re.sub(r"\$\{[^}]+\}", "${ENV_INTERP}", line)
+            if self.HARDCODED_SECRET_REGEX.search(normalized_line):
                 # Allow dummy local fallbacks in development override
                 if file_path.name == "docker-compose.override.yml" or "dev_" in line:
                     continue

@@ -1,0 +1,543 @@
+#!/usr/bin/env python3
+# /// script
+# dependencies = []
+# requires-python = ">=3.9"
+# ///
+
+"""Canonical plugin validator and multi-target compiler for ai-agent-toolkit.
+
+Compiles a single canonical plugin bundle (selector-based virtual plugin or
+self-contained plugin directory) into physical, tool-native plugin layouts for:
+  - antigravity (.agents/plugins/<name>/ or ~/.gemini/config/plugins/<name>/)
+  - claude      (.claude/plugins/<name>/ or ~/.claude/plugins/<name>/)
+  - codex       (.codex/plugins/<name>/ or ${CODEX_HOME:-~/.codex}/plugins/<name>/)
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import sys
+from pathlib import Path
+from typing import Any
+
+CONSUMER_ROOTS = ("frameworks", "infra", "domains", "shared")
+ALL_ROOTS = (*CONSUMER_ROOTS, "tools")
+SUPPORTED_TOOLS = ("antigravity", "claude", "codex")
+PLUGIN_NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
+SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$")
+ANTIGRAVITY_MANIFEST_KEYS = (
+    "$schema",
+    "name",
+    "displayName",
+    "version",
+    "description",
+    "logo",
+    "suggestedPrompts",
+    "author",
+    "license",
+    "keywords",
+    "homepage",
+    "repository",
+    "disabled",
+)
+SECRET_PATTERNS = (
+    ("age-secret-key", re.compile(r"AGE-SECRET-KEY-1[0-9A-Z]{58}")),
+    ("pem-private-key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+    ("aws-access-key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+    ("github-token", re.compile(r"\b(?:ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})\b")),
+    ("google-api-key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
+    ("openai-api-key", re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b")),
+    ("bearer-literal", re.compile(r"(?i)bearer\s+(?!\$\{|<)[A-Za-z0-9._~+/=-]{20,}")),
+)
+
+
+def strip_yaml_frontmatter(text: str) -> str:
+    """Remove leading YAML frontmatter block while preserving Markdown body."""
+    lines = text.splitlines(keepends=True)
+    idx = 0
+    while idx < len(lines) and lines[idx].strip() == "":
+        idx += 1
+    if idx >= len(lines) or lines[idx].strip() != "---":
+        return text
+    idx += 1
+    while idx < len(lines):
+        if lines[idx].strip() == "---":
+            return "".join(lines[idx + 1 :]).lstrip("\r\n")
+        idx += 1
+    return text
+
+
+def ensure_no_symlink(path: Path) -> None:
+    """Reject symlink paths so physical-copy boundaries remain intact."""
+    abs_path = path.expanduser().absolute()
+    if any(part.is_symlink() for part in (*abs_path.parents, abs_path)):
+        raise ValueError(f"Symlink path is not supported: {path}")
+
+
+def ensure_safe_relative(raw_path: str, label: str) -> Path:
+    """Validate that a manifest-declared relative path stays inside plugin root."""
+    if not isinstance(raw_path, str) or not raw_path.strip():
+        raise ValueError(f"{label} must be a non-empty relative path.")
+    if any(ch in raw_path for ch in "\r\n\0"):
+        raise ValueError(f"{label} contains forbidden control characters.")
+    rel = Path(raw_path.strip())
+    if rel.is_absolute() or ".." in rel.parts:
+        raise ValueError(f"{label} escapes plugin root: '{raw_path}'.")
+    return rel
+
+
+def ensure_safe_selector(selector: str, label: str) -> str:
+    """Reject empty, absolute, or parent-traversing selectors."""
+    if not isinstance(selector, str) or not selector.strip():
+        raise ValueError(f"{label} must be a non-empty string.")
+    cleaned = selector.strip().rstrip("/")
+    if any(ch in cleaned for ch in "\r\n\0"):
+        raise ValueError(f"{label} contains forbidden control characters.")
+    rel = Path(cleaned)
+    if rel.is_absolute() or ".." in rel.parts:
+        raise ValueError(f"{label} must not be absolute or contain '..': '{selector}'.")
+    return cleaned
+
+
+def scan_for_secrets(text: str, source_label: str) -> list[str]:
+    """Return error messages for any suspected plaintext secrets inside config text."""
+    findings: list[str] = []
+    for pattern_name, pattern in SECRET_PATTERNS:
+        if pattern.search(text):
+            findings.append(f"Potential plaintext secret ({pattern_name}) detected in {source_label}.")
+    return findings
+
+
+def copy_tree_physical(source: Path, destination: Path) -> None:
+    """Copy a directory tree physically while rejecting symlinks."""
+    ensure_no_symlink(source)
+    if destination.exists():
+        shutil.rmtree(destination)
+    destination.mkdir(parents=True, exist_ok=True)
+    for item in sorted(source.rglob("*"), key=lambda p: p.as_posix()):
+        if item.is_symlink():
+            raise ValueError(f"Symlink inside source tree is not supported: {item}")
+        rel = item.relative_to(source)
+        target = destination / rel
+        if item.is_dir():
+            target.mkdir(parents=True, exist_ok=True)
+        elif item.is_file():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(item, target)
+
+
+def resolve_toolkit_path(toolkit_root: Path, selector: str) -> Path | None:
+    """Resolve a toolkit selector (full or root-relative) safely inside toolkit_root."""
+    toolkit_root = toolkit_root.resolve()
+    direct = (toolkit_root / selector).resolve()
+    if direct.is_relative_to(toolkit_root) and direct.exists():
+        return direct
+    for root_name in ALL_ROOTS:
+        candidate = (toolkit_root / root_name / selector).resolve()
+        if candidate.is_relative_to(toolkit_root) and candidate.exists():
+            return candidate
+    return None
+
+
+def resolve_skill_entries(
+    plugin_dir: Path,
+    toolkit_root: Path,
+    selectors: list[str],
+    errors: list[str],
+) -> dict[str, Path]:
+    """Resolve declared skill selectors and local plugin skills into {name: skill_dir}."""
+    resolved: dict[str, Path] = {}
+    for raw_selector in selectors:
+        try:
+            selector = ensure_safe_selector(raw_selector, "skills selector")
+        except ValueError as exc:
+            errors.append(str(exc))
+            continue
+        target = resolve_toolkit_path(toolkit_root, selector)
+        if target is None:
+            errors.append(f"Skill selector does not exist in toolkit: '{selector}'.")
+            continue
+        if (target / "SKILL.md").is_file():
+            name = target.parent.name if target.name == "skills" else target.name
+            resolved[name] = target
+        elif (target / "skills" / "SKILL.md").is_file():
+            resolved[target.name] = target / "skills"
+        elif (target / "skills").is_dir():
+            found_nested = False
+            for child in sorted((target / "skills").iterdir()):
+                if child.is_dir() and (child / "SKILL.md").is_file():
+                    resolved[child.name] = child
+                    found_nested = True
+            if not found_nested:
+                errors.append(f"Skill selector '{selector}' contains no SKILL.md.")
+        else:
+            errors.append(f"Skill selector '{selector}' does not resolve to a skill bundle.")
+
+    local_skills = plugin_dir / "skills"
+    if local_skills.is_dir():
+        for child in sorted(local_skills.iterdir()):
+            if child.is_dir() and (child / "SKILL.md").is_file():
+                resolved[child.name] = child
+    return resolved
+
+
+def resolve_rule_entries(
+    plugin_dir: Path,
+    toolkit_root: Path,
+    selectors: list[str],
+    errors: list[str],
+) -> list[Path]:
+    """Resolve declared rule selectors and local plugin rules into deduplicated paths."""
+    toolkit_resolved = toolkit_root.resolve()
+    plugin_resolved = plugin_dir.resolve()
+    ordered: list[Path] = []
+    seen: set[Path] = set()
+
+    for raw_selector in selectors:
+        try:
+            selector = ensure_safe_selector(raw_selector, "rules selector")
+        except ValueError as exc:
+            errors.append(str(exc))
+            continue
+        target = resolve_toolkit_path(toolkit_resolved, selector)
+        if target is None:
+            errors.append(f"Rule selector does not exist in toolkit: '{selector}'.")
+            continue
+        candidates: list[Path] = []
+        if target.is_file() and target.suffix == ".md":
+            candidates.append(target)
+        elif (target / "rules").is_dir():
+            candidates.extend(sorted(p for p in (target / "rules").glob("*.md") if p.is_file()))
+        elif target.is_dir() and target.name == "rules":
+            candidates.extend(sorted(p for p in target.glob("*.md") if p.is_file()))
+        else:
+            errors.append(f"Rule selector '{selector}' does not resolve to rule Markdown file(s).")
+            continue
+        for rule_file in candidates:
+            rp = rule_file.resolve()
+            if not rp.is_relative_to(toolkit_resolved) or rp.parent.name != "rules":
+                errors.append(f"Rule '{selector}' must reside inside a toolkit 'rules/' directory.")
+                continue
+            if rp not in seen:
+                seen.add(rp)
+                ordered.append(rp)
+
+    local_rules = plugin_dir / "rules"
+    if local_rules.is_dir():
+        for rule_file in sorted(p for p in local_rules.glob("*.md") if p.is_file()):
+            rp = rule_file.resolve()
+            if rp.is_relative_to(plugin_resolved) and rp not in seen:
+                seen.add(rp)
+                ordered.append(rp)
+    return ordered
+
+
+def resolve_optional_config_file(
+    plugin_dir: Path,
+    declared_value: Any,
+    fallback_names: tuple[str, ...],
+    label: str,
+    errors: list[str],
+    *,
+    check_secrets: bool = False,
+) -> Path | None:
+    """Resolve and validate an optional JSON config file (MCP or hooks)."""
+    candidate: Path | None = None
+    if declared_value is not None:
+        try:
+            rel = ensure_safe_relative(str(declared_value), label)
+        except ValueError as exc:
+            errors.append(str(exc))
+            return None
+        path = (plugin_dir / rel).resolve()
+        if not path.is_relative_to(plugin_dir.resolve()):
+            errors.append(f"{label} escapes plugin directory: '{declared_value}'.")
+            return None
+        if not path.is_file():
+            errors.append(f"Declared {label} file does not exist: '{declared_value}'.")
+            return None
+        candidate = path
+    else:
+        for name in fallback_names:
+            path = plugin_dir / name
+            if path.is_file():
+                candidate = path.resolve()
+                break
+
+    if candidate is None:
+        return None
+
+    try:
+        ensure_no_symlink(candidate)
+        raw_text = candidate.read_text(encoding="utf-8")
+        parsed = json.loads(raw_text)
+        if not isinstance(parsed, dict):
+            errors.append(f"{label} file '{candidate.name}' must contain a JSON object.")
+            return None
+        if check_secrets:
+            errors.extend(scan_for_secrets(raw_text, candidate.name))
+    except (ValueError, OSError, json.JSONDecodeError) as exc:
+        errors.append(f"Invalid {label} file '{candidate.name}': {exc}")
+        return None
+    return candidate
+
+
+def inspect_plugin(plugin_dir: Path, toolkit_root: Path) -> dict[str, Any]:
+    """Validate a canonical plugin directory and return resolved components."""
+    errors: list[str] = []
+    warnings: list[str] = []
+    plugin_dir = plugin_dir.expanduser().resolve()
+    toolkit_root = toolkit_root.expanduser().resolve()
+    manifest_file = plugin_dir / "plugin.json"
+
+    if not plugin_dir.is_dir():
+        return {"valid": False, "errors": [f"Plugin directory does not exist: {plugin_dir}"], "warnings": []}
+    if not manifest_file.is_file():
+        return {"valid": False, "errors": [f"Missing required plugin.json in {plugin_dir}"], "warnings": []}
+
+    try:
+        ensure_no_symlink(plugin_dir)
+        ensure_no_symlink(manifest_file)
+        manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+    except (ValueError, OSError, json.JSONDecodeError) as exc:
+        return {"valid": False, "errors": [f"Invalid plugin.json: {exc}"], "warnings": []}
+
+    if not isinstance(manifest, dict):
+        return {"valid": False, "errors": ["plugin.json root must be a JSON object."], "warnings": []}
+
+    name = manifest.get("name") or plugin_dir.name
+    if not isinstance(name, str) or not PLUGIN_NAME_RE.match(name):
+        errors.append(f"Field 'name' ('{name}') must be lowercase kebab-case.")
+    elif name != plugin_dir.name:
+        errors.append(f"Field 'name' ('{name}') must match plugin directory name ('{plugin_dir.name}').")
+
+    version = manifest.get("version")
+    if version is not None and (not isinstance(version, str) or not SEMVER_RE.match(version)):
+        errors.append(f"Field 'version' ('{version}') must follow semantic versioning (e.g. 1.0.0).")
+
+    description = manifest.get("description")
+    if description is None or not isinstance(description, str) or not description.strip():
+        warnings.append("Missing recommended 'description' field in plugin.json.")
+
+    raw_skills = manifest.get("skills", [])
+    raw_rules = manifest.get("rules", [])
+    if not isinstance(raw_skills, list):
+        errors.append("Field 'skills' must be a list of toolkit selectors.")
+        raw_skills = []
+    if not isinstance(raw_rules, list):
+        errors.append("Field 'rules' must be a list of toolkit selectors.")
+        raw_rules = []
+
+    skills = resolve_skill_entries(plugin_dir, toolkit_root, raw_skills, errors)
+    rules = resolve_rule_entries(plugin_dir, toolkit_root, raw_rules, errors)
+    mcp_file = resolve_optional_config_file(
+        plugin_dir, manifest.get("mcp"), ("mcp.json", "mcp_config.json", ".mcp.json"), "mcp", errors, check_secrets=True
+    )
+    hooks_file = resolve_optional_config_file(
+        plugin_dir, manifest.get("hooks"), ("hooks.json", "hooks/hooks.json"), "hooks", errors, check_secrets=True
+    )
+
+    has_agents = (plugin_dir / "agents").is_dir()
+    if not skills and not rules and mcp_file is None and hooks_file is None and not has_agents:
+        warnings.append("Plugin declares no skills, rules, agents, MCP config, or hooks.")
+
+    return {
+        "valid": len(errors) == 0,
+        "plugin_dir": str(plugin_dir),
+        "name": name,
+        "manifest": manifest,
+        "skills": {k: str(v) for k, v in skills.items()},
+        "rules": [str(p) for p in rules],
+        "mcp_file": str(mcp_file) if mcp_file else None,
+        "hooks_file": str(hooks_file) if hooks_file else None,
+        "errors": errors,
+        "warnings": warnings,
+    }
+
+
+def write_json(path: Path, payload: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+
+def copy_common_extras(plugin_dir: Path, output_dir: Path) -> None:
+    """Copy non-compiled companion directories/files (agents, assets, scripts, docs)."""
+    for dir_name in ("agents", "assets", "scripts"):
+        src = plugin_dir / dir_name
+        if src.is_dir():
+            copy_tree_physical(src, output_dir / dir_name)
+    for file_name in ("README.md", "LICENSE"):
+        src = plugin_dir / file_name
+        if src.is_file():
+            ensure_no_symlink(src)
+            shutil.copy2(src, output_dir / file_name)
+
+
+def build_consolidated_rules_md(rule_paths: list[Path]) -> str:
+    """Merge frontmatter-stripped plugin rules into a single Markdown file."""
+    sections: list[str] = []
+    for rule_path in rule_paths:
+        body = strip_yaml_frontmatter(rule_path.read_text(encoding="utf-8")).strip()
+        if body:
+            sections.append(body)
+    return "\n\n---\n\n".join(sections) + ("\n" if sections else "")
+
+
+def emit_antigravity(info: dict[str, Any], output_dir: Path) -> str:
+    manifest: dict[str, Any] = info["manifest"]
+    clean_manifest = {k: manifest[k] for k in ANTIGRAVITY_MANIFEST_KEYS if k in manifest}
+    clean_manifest["name"] = info["name"]
+    write_json(output_dir / "plugin.json", clean_manifest)
+
+    if info["rules"]:
+        rules_md = build_consolidated_rules_md([Path(p) for p in info["rules"]])
+        if rules_md:
+            rules_out = output_dir / "rules" / "AGENTS.md"
+            rules_out.parent.mkdir(parents=True, exist_ok=True)
+            rules_out.write_text(rules_md, encoding="utf-8")
+
+    if info["mcp_file"]:
+        shutil.copy2(Path(info["mcp_file"]), output_dir / "mcp_config.json")
+    if info["hooks_file"]:
+        shutil.copy2(Path(info["hooks_file"]), output_dir / "hooks.json")
+
+    return "Auto-discovered by Antigravity (refresh/restart if newly added; toggle in Plugins UI)."
+
+
+def emit_claude(info: dict[str, Any], output_dir: Path) -> str:
+    manifest: dict[str, Any] = info["manifest"]
+    claude_manifest: dict[str, Any] = {
+        "name": info["name"],
+        "version": manifest.get("version", "1.0.0"),
+        "description": manifest.get("description", ""),
+    }
+    for key in ("displayName", "author", "homepage", "repository", "license", "keywords"):
+        if key in manifest:
+            claude_manifest[key] = manifest[key]
+    write_json(output_dir / ".claude-plugin" / "plugin.json", claude_manifest)
+
+    if info["mcp_file"]:
+        shutil.copy2(Path(info["mcp_file"]), output_dir / ".mcp.json")
+    if info["hooks_file"]:
+        hooks_out = output_dir / "hooks" / "hooks.json"
+        hooks_out.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(Path(info["hooks_file"]), hooks_out)
+
+    return "Load in Claude Code via: claude --plugin-dir <emitted-path> (rules merged into CLAUDE.md envelope)."
+
+
+def truncate_word_boundary(text: str, limit: int) -> str:
+    """Truncate text cleanly on a word boundary when exceeding limit characters."""
+    cleaned = text.strip()
+    if len(cleaned) <= limit:
+        return cleaned
+    cut = cleaned[: max(0, limit - 3)].rsplit(" ", 1)[0].rstrip(",;:-")
+    return f"{cut}..." if cut else cleaned[:limit]
+
+
+def emit_codex(info: dict[str, Any], output_dir: Path) -> str:
+    manifest: dict[str, Any] = info["manifest"]
+    codex_manifest: dict[str, Any] = {
+        "name": info["name"],
+        "version": manifest.get("version", "1.0.0"),
+        "description": manifest.get("description", ""),
+    }
+    if "author" in manifest:
+        codex_manifest["author"] = manifest["author"]
+    if info["skills"]:
+        codex_manifest["skills"] = "./skills/"
+    if info["mcp_file"]:
+        shutil.copy2(Path(info["mcp_file"]), output_dir / ".mcp.json")
+        codex_manifest["mcpServers"] = "./.mcp.json"
+    codex_manifest["interface"] = {
+        "displayName": manifest.get("displayName", info["name"]),
+        "shortDescription": truncate_word_boundary(str(manifest.get("description", "")), 120),
+    }
+    write_json(output_dir / ".codex-plugin" / "plugin.json", codex_manifest)
+
+    return "Register <emitted-path> as a local Codex plugin root (.codex-plugin/plugin.json); rules merged into AGENTS.md envelope."
+
+
+def compile_plugin(plugin_dir: Path, toolkit_root: Path, tool: str, output_dir: Path) -> dict[str, Any]:
+    info = inspect_plugin(plugin_dir, toolkit_root)
+    if not info["valid"]:
+        return info
+
+    if output_dir.exists():
+        shutil.rmtree(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    copy_common_extras(Path(info["plugin_dir"]), output_dir)
+    for skill_name, skill_src in sorted(info["skills"].items()):
+        copy_tree_physical(Path(skill_src), output_dir / "skills" / skill_name)
+
+    if tool == "antigravity":
+        hint = emit_antigravity(info, output_dir)
+    elif tool == "claude":
+        hint = emit_claude(info, output_dir)
+    elif tool == "codex":
+        hint = emit_codex(info, output_dir)
+    else:
+        raise ValueError(f"Unsupported plugin target tool: {tool}")
+
+    return {
+        "status": "compiled",
+        "valid": True,
+        "name": info["name"],
+        "tool": tool,
+        "output_dir": str(output_dir),
+        "skills": sorted(info["skills"].keys()),
+        "rules": info["rules"],
+        "has_mcp": info["mcp_file"] is not None,
+        "has_hooks": info["hooks_file"] is not None,
+        "warnings": info["warnings"],
+        "activation_hint": hint,
+    }
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Validate and compile canonical ai-agent-toolkit plugins for Antigravity, Claude Code, and Codex."
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    val_p = sub.add_parser("validate", help="Validate a canonical plugin directory.")
+    val_p.add_argument("--plugin-dir", required=True)
+    val_p.add_argument("--toolkit-root", required=True)
+
+    cmp_p = sub.add_parser("compile", help="Compile a canonical plugin into a target tool layout.")
+    cmp_p.add_argument("--plugin-dir", required=True)
+    cmp_p.add_argument("--toolkit-root", required=True)
+    cmp_p.add_argument("--tool", choices=SUPPORTED_TOOLS, required=True)
+    cmp_p.add_argument("--output-dir", required=True)
+    return parser.parse_args()
+
+
+def main() -> int:
+    args = parse_args()
+    if args.command == "validate":
+        result = inspect_plugin(Path(args.plugin_dir), Path(args.toolkit_root))
+        printable = {k: v for k, v in result.items() if k != "manifest"}
+        print(json.dumps(printable, indent=2))
+        return 0 if result["valid"] else 1
+
+    result = compile_plugin(
+        Path(args.plugin_dir),
+        Path(args.toolkit_root),
+        args.tool,
+        Path(args.output_dir),
+    )
+    print(json.dumps(result, indent=2))
+    if not result.get("valid", False):
+        for err in result.get("errors", []):
+            print(f"Error: {err}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

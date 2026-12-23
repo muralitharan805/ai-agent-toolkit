@@ -1,0 +1,121 @@
+name: Build, Push, and Deploy to VPS
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      deploy_ref:
+        description: Optional git tag or commit SHA for manual rollback/redeploy
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-vps-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-push:
+    name: Build and Push Immutable Container Image
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      image_tag: ${{ steps.meta.outputs.image_tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4 # Pin to verified 40-char commit SHA in production
+        with:
+          ref: ${{ inputs.deploy_ref || github.sha }}
+
+      - name: Resolve immutable image tag
+        id: meta
+        run: echo "image_tag=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3 # Pin to verified 40-char commit SHA in production
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v3 # Pin to verified 40-char commit SHA in production
+        with:
+          # For GHCR add: registry: ghcr.io
+          username: ${{ secrets.REGISTRY_USERNAME }}
+          password: ${{ secrets.REGISTRY_TOKEN }}
+
+      - name: Build and push immutable image
+        uses: docker/build-push-action@v5 # Pin to verified 40-char commit SHA in production
+        with:
+          context: .
+          push: true
+          tags: ${{ secrets.REGISTRY_IMAGE }}:${{ steps.meta.outputs.image_tag }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploy Pre-Built Image to VPS via SSH
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - name: Connect and deploy over SSH
+        uses: appleboy/ssh-action@v1.0.3 # Pin to verified 40-char commit SHA in production
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USERNAME }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          port: ${{ secrets.SERVER_PORT || 22 }}
+          script: |
+            set -eu
+            APP_SERVICE="app"
+            PROJECT_DIR="${{ secrets.PROJECT_PATH }}"
+            IMAGE_TAG="${{ needs.build-and-push.outputs.image_tag }}"
+            export IMAGE_TAG
+
+            cd "$PROJECT_DIR"
+            git pull --ff-only origin "${{ github.ref_name }}"
+
+            # Explicit 4-file Compose order matching compose-architect (-f docker-compose.yml first)
+            COMPOSE_CMD="docker compose -f docker-compose.yml -f docker-compose.existing-infra.yml -f docker-compose.repo.yml -f docker-compose.prod.yml"
+
+            # Optional sops-age host-side decrypt hook (see infra/sops-age skill):
+            # SECRETS_DIR="/run/secrets/${APP_SERVICE}"
+            # install -d -m 700 "$SECRETS_DIR"
+            # SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/prod.txt" \
+            #   sops decrypt secrets/prod.enc.env > "$SECRETS_DIR/runtime.env"
+            # chmod 600 "$SECRETS_DIR/runtime.env"
+
+            # Validate final merged Compose syntax before touching running container
+            $COMPOSE_CMD config --quiet
+
+            # Optional stateful mount preflight (uncomment for persistent uploads/data dirs):
+            # CONTAINER_NAME="my-app-container"
+            # MOUNT_DEST="/opt/app/data"
+            # current_type="$(docker inspect --format "{{range .Mounts}}{{if eq .Destination \"${MOUNT_DEST}\"}}{{.Type}}{{end}}{{end}}" "$CONTAINER_NAME" 2>/dev/null || true)"
+            # case "$current_type" in
+            #   volume)
+            #     COMPOSE_CMD="$COMPOSE_CMD -f docker-compose.prod-volumes.yml"
+            #     ;;
+            #   bind)
+            #     current_source="$(docker inspect --format "{{range .Mounts}}{{if eq .Destination \"${MOUNT_DEST}\"}}{{.Source}}{{end}}{{end}}" "$CONTAINER_NAME")"
+            #     proposed_source="$($COMPOSE_CMD config --format json | python3 -c "import json,sys; [m] = [m for m in json.load(sys.stdin)['services']['${APP_SERVICE}']['volumes'] if m['target'] == '${MOUNT_DEST}' and m['type'] == 'bind']; print(m['source'])")"
+            #     test -d "$current_source" && test -d "$proposed_source" || exit 1
+            #     test "$(realpath -e "$current_source")" = "$(realpath -e "$proposed_source")" || { echo "Bind mount source differs; deployment stopped."; exit 1; }
+            #     ;;
+            #   "")
+            #     echo "First deploy (no existing container mount detected); continuing."
+            #     ;;
+            #   *)
+            #     echo "Unexpected existing mount type '$current_type'; deployment stopped."
+            #     exit 1
+            #     ;;
+            # esac
+
+            # Zero-VPS rollout: pull immutable image, avoid touching sibling services, wait for healthcheck
+            $COMPOSE_CMD up -d --no-deps --no-build --pull always --wait --wait-timeout 180 "$APP_SERVICE"
+
+            # Remove dangling image layers from prior deploys to prevent VPS disk exhaustion
+            docker image prune -f

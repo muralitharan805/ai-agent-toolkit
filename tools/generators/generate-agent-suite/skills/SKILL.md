@@ -28,6 +28,7 @@ Consult the bundled orchestrator guides and tools in this skill:
 ### Specialized Generator Engines:
 - **Skill Engine**: Source location: `tools/generators/generate-skill/skills/SKILL.md`; after workspace installation: sibling `../generate-skill/SKILL.md` (validator: `tools/generators/generate-skill/skills/scripts/validate_skill.py` in the source repository).
 - **Rule Engine**: Source location: `tools/generators/generate-rule/skills/SKILL.md`; after workspace installation: sibling `../generate-rule/SKILL.md` (validator: `tools/generators/generate-rule/skills/scripts/validate_rule.py` in the source repository).
+- **Plugin Engine**: Source location: `tools/generators/generate-plugin/skills/SKILL.md`; after workspace installation: sibling `../generate-plugin/SKILL.md` (validator: `tools/generators/generate-plugin/skills/scripts/validate_plugin.py` in the source repository). Bundles existing skills/rules via canonical `plugin.json` selectors for Antigravity, Claude Code, and Codex without duplicating `SKILL.md` files.
 - **Dependency installation**: When installing this orchestrator with `bin/context.sh`, include both generator sibling skills. If a dependency is missing, report the missing skill and the required sync command instead of pretending a relative link resolves.
 
 ---
@@ -82,6 +83,10 @@ Analyze the scenario against the 2 pillars:
    - Are there strict security boundaries, compliance requirements, or hard architectural constraints?
    - Action: CREATE or UPDATE `[category]/[topic]/rules/[rule-name].md` with optimal trigger (`model_decision` for specialized features, `glob` with `globs: "<pattern1>, <pattern2>"` for file patterns, or `always_on` for universal workspace invariants). Toolkit target: 6,000–8,000 characters; platform per-file limit: 24,000 UTF-8 bytes after inline includes.
    - *If Not Needed*: Mark as skipped with a 1-sentence technical rationale.
+
+3. **Plugin Analysis (Canonical Multi-Agent Bundle)**:
+   - Should related skills/rules (plus optional MCP/hooks) be distributed/toggled as one unit across Antigravity, Claude Code, or Codex?
+   - Action: Delegate to `generate-plugin` to CREATE or UPDATE `plugins/<name>/plugin.json` using `skills[]` and `rules[]` **selectors** (never copy-pasting existing `SKILL.md` files). Emit via `./bin/context.sh -w plugins/<name> --tool antigravity|claude|codex --target <project>`.
 
 ### Step 2: Output Analysis Summary
 Output the standard evaluation block before emitting file blocks:

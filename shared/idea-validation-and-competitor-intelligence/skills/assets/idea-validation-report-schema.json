@@ -1,0 +1,216 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ai-agent-toolkit.dev/schemas/idea-validation-report.schema.json",
+  "title": "IdeaValidationReport",
+  "description": "Validation schema for quantitative idea validation, solo-developer SaaS feasibility, and market intelligence reports.",
+  "type": "object",
+  "required": [
+    "idea_name",
+    "target_icp",
+    "verdict",
+    "scores",
+    "fatal_disqualifiers",
+    "competitors"
+  ],
+  "properties": {
+    "idea_name": {
+      "type": "string",
+      "minLength": 3
+    },
+    "target_icp": {
+      "type": "string",
+      "minLength": 3
+    },
+    "verdict": {
+      "type": "string",
+      "enum": [
+        "BUILD",
+        "VALIDATE FURTHER",
+        "PIVOT",
+        "REJECT",
+        "KILL"
+      ]
+    },
+    "scores": {
+      "type": "object",
+      "required": [
+        "pain_intensity",
+        "willingness_to_pay",
+        "competitive_whitespace",
+        "defensibility",
+        "distribution_feasibility",
+        "total_score"
+      ],
+      "properties": {
+        "pain_intensity": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "willingness_to_pay": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "competitive_whitespace": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "defensibility": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "distribution_feasibility": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "total_score": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        }
+      },
+      "additionalProperties": false
+    },
+    "fatal_disqualifiers": {
+      "type": "object",
+      "required": [
+        "feature_not_product",
+        "zero_wtp",
+        "non_software_sufficient",
+        "regulatory_blocker"
+      ],
+      "properties": {
+        "feature_not_product": {
+          "type": "boolean"
+        },
+        "zero_wtp": {
+          "type": "boolean"
+        },
+        "non_software_sufficient": {
+          "type": "boolean"
+        },
+        "regulatory_blocker": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "competitors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "type",
+          "weakness"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "DIRECT",
+              "INDIRECT",
+              "OPEN_SOURCE",
+              "STATUS_QUO"
+            ]
+          },
+          "pricing": {
+            "type": "string"
+          },
+          "weakness": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "solo_developer_feasibility": {
+      "type": "object",
+      "properties": {
+        "ai_necessity": {
+          "type": "string",
+          "enum": [
+            "TRADITIONAL_SUFFICIENT",
+            "HYBRID_OPTIONAL_AI",
+            "AI_REQUIRED"
+          ]
+        },
+        "development_complexity": {
+          "type": "string",
+          "enum": [
+            "LOW",
+            "MEDIUM",
+            "HIGH"
+          ]
+        },
+        "maintenance_burden": {
+          "type": "string",
+          "enum": [
+            "LOW",
+            "MEDIUM",
+            "HIGH"
+          ]
+        },
+        "cost_notes": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "epistemic_classification": {
+      "type": "object",
+      "properties": {
+        "verified_evidence": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "reasonable_assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unknown_information": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "url",
+          "publication_date"
+        ],
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "publication_date": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}

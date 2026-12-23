@@ -58,6 +58,8 @@ export const commitlintConfig: Record<string, unknown> = {
 
 /**
  * Baseline .gitleaks.toml configuration template preventing accidental secret commits.
+ * For repositories using `sops` + `age` (`secrets/*.enc.env`), merge the companion
+ * `AGE-SECRET-KEY-` blocking rule and targeted ciphertext allowlist from `infra/sops-age`.
  */
 export const gitleaksConfigTemplate = `
 [extend]
@@ -78,38 +80,34 @@ regexes = [
 
 /**
  * Baseline Docker Compose v2 configuration template for one-command local backing services.
+ * Follows `infra/docker/compose-architect`: zero hardcoded passwords and internal/loopback ports only.
  */
 export const composeDevTemplate = `
-# compose.yaml - Local Developer Backing Services
+# docker-compose.shared.yml - Local Developer Backing Services (Compose v2)
 services:
-  database:
-    image: postgres:16-alpine
-    container_name: dev_postgres
+  postgres:
+    image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: \${DATABASE_USER:-postgres}
-      POSTGRES_PASSWORD: \${DATABASE_PASSWORD:-postgres}
-      POSTGRES_DB: \${DATABASE_NAME:-dev_db}
-    ports:
-      - "\${DATABASE_PORT:-5432}:5432"
+      POSTGRES_USER: \${DB_USER:-postgres}
+      POSTGRES_PASSWORD: \${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      POSTGRES_DB: \${DB_NAME:-dev_db}
     volumes:
       - postgres_dev_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d dev_db"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 3s
       retries: 5
 
-  cache:
+  redis:
     image: redis:7-alpine
-    container_name: dev_redis
     restart: unless-stopped
-    ports:
-      - "\${REDIS_PORT:-6379}:6379"
+    command: ["redis-server", "--requirepass", "\${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}"]
     volumes:
       - redis_dev_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping"]
       interval: 5s
       timeout: 3s
       retries: 5

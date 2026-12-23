@@ -133,7 +133,7 @@ class ContextManagerTests(unittest.TestCase):
         unmanaged.write_text('User-owned skill\n')
         with patch.dict('os.environ', {'HOME': str(home), 'CLAUDE_CONFIG_DIR': str(config)}):
             layout = app.global_layout('claude')
-            self.assertEqual(layout['destinations'], [str(config / 'skills')])
+            self.assertEqual(layout['destinations'], [str(config / 'skills'), str(config / 'plugins')])
             request = dict(scope='global', tool='claude')
             preview = self.manager.preview(request)
             installed = config / 'skills/thanglish-mentor-persona/SKILL.md'
@@ -441,6 +441,53 @@ class ContextManagerTests(unittest.TestCase):
             server.shutdown()
             server.server_close()
             thread.join()
+
+    def test_catalog_discovers_all_categories_subcategories_tools_and_rule_only_bundles(self):
+        items = app.catalog()
+        by_id = {item['id']: item for item in items}
+        categories = {item['category'] for item in items}
+        self.assertEqual(categories, {'frameworks', 'infra', 'shared', 'domains', 'tools'})
+
+        tool_bundle = by_id['tools/generators/generate-skill']
+        self.assertEqual(tool_bundle['category'], 'tools')
+        self.assertEqual(tool_bundle['subcategory'], 'tools/generators')
+        self.assertTrue(tool_bundle['hasSkill'])
+
+        rule_only = by_id['frameworks/angular/angular-spa-cloudflare']
+        self.assertEqual(rule_only['category'], 'frameworks')
+        self.assertEqual(rule_only['subcategory'], 'frameworks/angular')
+        self.assertFalse(rule_only['hasSkill'])
+        self.assertEqual(rule_only['rules'], 1)
+        self.assertIn('Cloudflare Pages', rule_only['content'])
+
+        html = (ROOT / 'apps/context-manager/static/index.html').read_text(encoding='utf-8')
+        self.assertNotIn('<option>frameworks</option>', html)
+        js = (ROOT / 'apps/context-manager/static/app.js').read_text(encoding='utf-8')
+        self.assertIn('renderCategories', js)
+        self.assertIn("c.id.startsWith(category + '/')", js)
+
+    def test_tools_and_rule_only_bundle_sync_and_export_guards(self):
+        tool_req = dict(project=self.registered['id'], tool='antigravity',
+                        selector='tools/generators/generate-skill')
+        preview = self.manager.preview(tool_req)
+        self.assertTrue(any(c['path'].endswith('SKILL.md') for c in preview['changes']))
+        self.manager.sync(dict(token=preview['token']))
+        self.assertTrue((self.project / '.agents/skills/generate-skill/SKILL.md').is_file())
+        filename, archive = self.manager.export_zip(
+            dict(selector='tools/generators/generate-skill', platform='gemini'))
+        self.assertEqual(filename, 'gemini-generate-skill.zip')
+        with zipfile.ZipFile(io.BytesIO(archive)) as zf:
+            self.assertIn('SKILL.md', zf.namelist())
+
+        rule_req = dict(project=self.registered['id'], tool='antigravity',
+                        selector='frameworks/angular/angular-spa-cloudflare')
+        rule_preview = self.manager.preview(rule_req)
+        self.assertTrue(any('/rules/' in c['path'] for c in rule_preview['changes']))
+        self.manager.sync(dict(token=rule_preview['token']))
+        self.assertTrue((self.project / '.agents/rules/angular-spa-cloudflare-rules.md').is_file())
+        with self.assertRaisesRegex(ValueError, 'SKILL.md'):
+            self.manager.export_zip(
+                dict(selector='frameworks/angular/angular-spa-cloudflare', platform='chatgpt'))
 
 
 if __name__ == '__main__':

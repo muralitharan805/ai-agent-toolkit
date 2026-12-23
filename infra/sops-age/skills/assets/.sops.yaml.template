@@ -1,0 +1,30 @@
+# Replace placeholders with REAL age public keys (`age-keygen -y ...`).
+# NEVER put AGE-SECRET-KEY-* private keys in this file!
+creation_rules:
+  # Local / development secrets (dev key + offline recovery key)
+  - path_regex: ^secrets/dev\.enc\.env$
+    input_type: dotenv
+    age: >-
+      <AGE_PUBLIC_KEY_DEV>,
+      <AGE_PUBLIC_KEY_RECOVERY>
+
+  # Staging secrets (staging key + offline recovery key)
+  - path_regex: ^secrets/staging\.enc\.env$
+    input_type: dotenv
+    age: >-
+      <AGE_PUBLIC_KEY_STAGING>,
+      <AGE_PUBLIC_KEY_RECOVERY>
+
+  # Production secrets (prod VPS key + offline recovery key)
+  - path_regex: ^secrets/prod\.enc\.env$
+    input_type: dotenv
+    age: >-
+      <AGE_PUBLIC_KEY_PROD>,
+      <AGE_PUBLIC_KEY_RECOVERY>
+
+  # Optional YAML/JSON encrypted configs (encrypt values matching sensitive keys)
+  - path_regex: ^secrets/.*\.enc\.(ya?ml|json)$
+    encrypted_regex: ^(password|secret|token|api_key|private_key|database_url)$
+    age: >-
+      <AGE_PUBLIC_KEY_PROD>,
+      <AGE_PUBLIC_KEY_RECOVERY>

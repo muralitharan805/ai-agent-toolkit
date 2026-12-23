@@ -1,0 +1,57 @@
+{
+  "skill_name": "ci-pr-quality-gates",
+  "evals": [
+    {
+      "id": 1,
+      "name": "Least-Privilege Two-Job PR Quality Gates Workflow",
+      "prompt": "Configure a GitHub Actions PR CI workflow covering lint, format, typecheck, unit tests with coverage, Testcontainers integration tests, dependency audit, and GitLeaks secret scan with least-privilege permissions and timeouts.",
+      "expected_output": "Defines .github/workflows/ci.yml with permissions: contents: read, timeout-minutes, concurrency, workflow_dispatch, deterministic frozen install, all quality/security gates, and merge-only promotion.",
+      "assertions": [
+        "Declares top-level permissions: contents: read and explicit timeout-minutes per job",
+        "Runs frozen install, lint, format check, strict typecheck, unit coverage, and Testcontainers integration tests",
+        "Includes dependency vulnerability audit and GitLeaks secret scanning",
+        "Restricts image registry push/deployment strictly to post-merge commits on main"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "Multi-Mode Docker Compose Validation & Offline Smoke Test",
+      "prompt": "Add CI container verification that validates all 3 Docker Compose overlay modes and proves the built image runs offline without downloading packages at runtime.",
+      "expected_output": "Copies .env.example to .env, runs config --quiet on existing-infra dev, standalone dev, and VPS prod Compose stacks with -f docker-compose.yml first, builds app:ci-${{ github.sha }}, and runs an offline --network none smoke test.",
+      "assertions": [
+        "Validates existing-infra dev, standalone dev, and VPS prod Compose modes using config --quiet",
+        "Lists -f docker-compose.yml first in every docker compose validation command",
+        "Executes docker run --rm --network none offline smoke test (e.g. COREPACK_ENABLE_NETWORK=0 for Node.js)",
+        "Tags the CI image with immutable github.sha instead of a mutable tag"
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "Trivy Container Scan & Supply-Chain Action Pinning",
+      "prompt": "Add automated container vulnerability scanning with Trivy in CI failing on CRITICAL or HIGH CVEs, avoid mutable action branch refs like @master, and prohibit mutable production image tags.",
+      "expected_output": "Adds Trivy scan with --exit-code 1 --ignore-unfixed --severity CRITICAL,HIGH, pins/documents SHA-pinned actions without @master, and tags images with github.sha.",
+      "assertions": [
+        "Runs Trivy container scan failing with exit code 1 on CRITICAL or HIGH severity CVEs",
+        "Avoids floating branch references like @master for third-party actions",
+        "Uses immutable Git commit SHA image tags and avoids mutable production tags",
+        "Passes --ignore-unfixed cleanly or documents exception policy"
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "Multi-Runtime Deterministic Installs & Dockerfile Delegation",
+      "prompt": "Adapt PR CI verification for a Python (uv) or Java (Maven) backend repository while enforcing multi-stage non-root Dockerfiles without duplicating Dockerfile templates.",
+      "expected_output": "Delegates multi-stage non-root Dockerfile authoring to dockerfile-builder, uses uv sync --frozen or ./mvnw -B verify, and includes matching offline --network none smoke test.",
+      "assertions": [
+        "References dockerfile-builder instead of duplicating full Dockerfile authoring tutorials",
+        "Uses frozen/deterministic install commands appropriate to the target runtime",
+        "Includes a runtime-appropriate offline --network none smoke test command",
+        "Verifies built Dockerfile remains multi-stage and non-root via audit script or checklist"
+      ],
+      "files": []
+    }
+  ]
+}

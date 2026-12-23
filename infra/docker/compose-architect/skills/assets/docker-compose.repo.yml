@@ -1,7 +1,8 @@
 # ==============================================================================
-# Remote Registry Image Overrides (Zero VPS Compilation)
+# Remote Registry Pull Overlay (Zero VPS Build — Requires Compose v2.20+ for !reset)
+# Prefer immutable Git SHA tags or @sha256 digest over mutable :latest.
 # ==============================================================================
 services:
   app:
-    image: ${REGISTRY_IMAGE:-<username>/<repository>:latest}
+    image: ${REGISTRY_IMAGE:?Set REGISTRY_IMAGE (prefer <registry>/<repo>:<git-sha>)}
     build: !reset null

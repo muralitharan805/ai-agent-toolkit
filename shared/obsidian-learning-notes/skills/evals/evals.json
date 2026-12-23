@@ -1,0 +1,55 @@
+{
+  "skill_name": "obsidian-learning-notes",
+  "evals": [
+    {
+      "id": 1,
+      "name": "Route AI Linux Answer to Existing Resource Note (Update Over Create)",
+      "prompt": "After asking AI 'what is namei in linux' from an unrelated coding workspace, the user says: '/obsidian-learning-notes save this namei learning to my obsidian linux notes'.",
+      "expected_output": "Runs scripts/resolve_and_search_vault.py to locate the Obsidian vault and existing Linux notes/MOC, detects an existing filesystem-hierarchy note in 04_Resources/linux/, adds a concise distilled namei subsection without duplicating existing content, updates the updated frontmatter date, and reports the updated path.",
+      "assertions": [
+        "Resolves the Obsidian vault dynamically via scripts/resolve_and_search_vault.py before writing any file",
+        "Searches existing notes and MOCs first and updates the matching Linux note instead of creating a duplicate file",
+        "Distills the answer into concise Trigger, Mechanism, Example, and Comparison without raw chat filler",
+        "Preserves valid YAML frontmatter and Rule of 3 folder depth"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "Distill Messy ChatGPT/Claude Dump into Clean New Resource Note + MOC Link",
+      "prompt": "User pastes a messy bilingual AI reply containing 'Sure! Here is a guide... command-line interface+1 ... https://example.com/docs?utm_source=chatgpt.com ...' about PostgreSQL BRIN indexes and asks to save it cleanly to Obsidian.",
+      "expected_output": "Strips conversational greetings, UI artifacts, and utm_source tracking parameters; scaffolds a concise atomic note in 04_Resources/<domain>/ using assets/ai-learning-note-template.md with standardized YAML frontmatter and links the new note into the parent MOC.",
+      "assertions": [
+        "Strips AI conversational filler, UI artifacts, and utm_source tracking query parameters",
+        "Uses compact YAML frontmatter (type, created, updated, tags, status) with workflow tags only",
+        "Creates the new note flat at depth <= 3 and adds an incoming link in the matching MOC",
+        "Preserves technical terms in standard English while supporting Latin-script bilingual clarity"
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "Route Small Fleeting Flag/Tip to Daily Note TIL Block",
+      "prompt": "User asks a quick one-off debugging question about a CLI flag ('what does curl -I vs -i do?') and says 'quick TIL ah note pannu'.",
+      "expected_output": "Recognizes this as a small fleeting insight, resolves today's daily note path via .obsidian/daily-notes.json, appends a compact 4-line TIL block from assets/daily-til-block-template.md without altering existing daily note text.",
+      "assertions": [
+        "Routes fleeting insight to today's Daily Note instead of cluttering 04_Resources/ with micro-files",
+        "Appends the 4-line TIL block non-destructively without overwriting existing daily note entries",
+        "Includes a #review tag and candidate link for future weekly consolidation"
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "Enforce Zero-Secret Gate & Ambiguous Destination Review",
+      "prompt": "User pastes a debugging note containing 'Authorization: Bearer example_dummy_token_placeholder_value' alongside an idea that could fit either a project folder or reusable auth resource.",
+      "expected_output": "Detects and redacts the bearer token immediately without persisting it to disk, warns the user to rotate the credential, and logs the sanitized ambiguous idea into 01_Inbox/_AI_Review.md (or asks for confirmation) instead of guessing.",
+      "assertions": [
+        "Redacts raw bearer/API tokens and never writes sensitive credentials into any Obsidian Markdown file",
+        "Issues an explicit warning advising token rotation",
+        "Handles ambiguous project-vs-resource routing safely via _AI_Review.md or user confirmation"
+      ],
+      "files": []
+    }
+  ]
+}

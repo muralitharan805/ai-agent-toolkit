@@ -79,13 +79,14 @@ Before creating a new tool, recursively inspect existing `tools/` families and s
 
 ---
 
-### Phase 2: Applying the 2 Customization Primitives
-Distinguish strictly between **Skills** and **Rules**:
+### Phase 2: Applying the 3 Customization Primitives
+Distinguish strictly between **Skills**, **Rules**, and **Plugins**:
 
 | Primitive | Purpose | Directory | File Structure |
 | :--- | :--- | :--- | :--- |
 | **Agent Skill** | Procedural ("how-to") or Domain knowledge. | `[topic]/skills/` | 5-Pillar directory bundle (`SKILL.md`, `references/`, `scripts/`, `assets/`, `evals/`). |
 | **Antigravity Rule** | Non-negotiable constraints, boundaries, styling. | `[topic]/rules/[name].md` | Single Markdown file (< 12,000 chars, optimal 6,000–8,000 chars) with valid trigger. |
+| **Canonical Plugin** | Single deployable bundle of skills, rules, MCP & hooks across Antigravity, Claude Code, and Codex. | `plugins/[name]/` (or `[topic]/plugins/[name]/`) | `plugin.json` with `skills[]`/`rules[]` selectors (zero duplicate `SKILL.md`), compiled by `bin/plugin_compiler.py`. |
 
 > [!IMPORTANT]
 > **Workflow policy**: Antigravity documents legacy workflows as deprecated while existing workflows continue to work for now (https://antigravity.google/docs/migration/workflows-to-skills). For **new** toolkit content, author multi-step tasks as **Procedural Skills** with progress checklists instead of new workflow files.
@@ -149,6 +150,11 @@ Deploy context without symlinks using the dynamic sync engine:
 
 # Sync current repo's context to its own workspace:
 ./bin/context.sh -w shared/ai-agent-toolkit --target .
+
+# Sync canonical plugin compiled for Antigravity, Claude Code, or Codex:
+./bin/context.sh -w plugins/<plugin-name> --tool antigravity --target /path/to/project
+./bin/context.sh -w plugins/<plugin-name> --tool claude --target /path/to/project
+./bin/context.sh -w plugins/<plugin-name> --tool codex --target /path/to/project
 
 # Sync curated universal context globally (~/.gemini/):
 ./bin/context.sh -g --tool antigravity

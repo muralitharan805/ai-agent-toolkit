@@ -1,13 +1,14 @@
 # ==============================================================================
-# Cost-Saver Shared VPS Mode: Connect to Existing External Container Network
+# Existing Infrastructure Overlay (Modes B & C — Creates NO Database Container)
+# Verify network first: `docker network inspect <external_db_network>`
 # ==============================================================================
 services:
   app:
     networks:
-      - default
+      - internal_net
       - existing_db_network
 
 networks:
   existing_db_network:
-    name: ${EXTERNAL_DB_NETWORK:-db_network}
+    name: ${EXTERNAL_DB_NETWORK:?Set EXTERNAL_DB_NETWORK (e.g. pgvector_network)}
     external: true

@@ -1,0 +1,70 @@
+{
+  "skill_name": "idea-validation-and-competitor-intelligence",
+  "evals": [
+    {
+      "id": 1,
+      "name": "B2B Developer Tool Idea Validation & Community Signal Mining",
+      "prompt": "Evaluate a proposed B2B developer tool idea for automated Prisma migration testing. Mine Reddit, GitHub, and Hacker News for practitioner pain points, open-source alternatives, and willingness to pay.",
+      "expected_output": "Constructs targeted queries across Reddit, GitHub, and HN, extracts verbatim operator complaints with source URLs and publication dates, compares open-source tools, and separates verified evidence from assumptions and unknowns.",
+      "assertions": [
+        "Defines specific site-targeted search queries for Reddit, GitHub, and Hacker News",
+        "Extracts concrete practitioner pain points with source URLs and publication dates (or marks unknown dates honestly)",
+        "Includes open-source alternatives alongside commercial and status-quo competitors",
+        "Separates Verified Evidence, Reasonable Assumptions, and Unknown Information without inventing market stats"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "Competitor Teardown & 1-Star Review Whitespace Discovery",
+      "prompt": "Perform a competitive teardown of the top 3 incumbents and open-source tools in the remote team meeting transcription space. Mine 1-star/2-star G2 reviews to identify critical product gaps and propose an asymmetric wedge.",
+      "expected_output": "Maps competitors into direct, indirect, open-source, and status-quo alternatives, extracts recurrent negative review complaints (e.g. privacy fears, bot join interruptions), and defines an asymmetric entry wedge.",
+      "assertions": [
+        "Maps competitors into direct, indirect, open-source, and status-quo alternatives",
+        "Extracts specific negative review themes from platforms like G2 or Trustpilot",
+        "Formulates an asymmetric wedge (e.g. local-first bot-free audio capture) rather than a direct feature-for-feature clone",
+        "Identifies incumbent pricing and lock-in vulnerabilities"
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "Thin AI Wrapper Viability Scoring & Reject/Pivot Decision",
+      "prompt": "Analyze a proposed 'AI-powered PDF summarizer for students' startup idea for an independent full-stack developer. Assess AI necessity vs traditional automation, solo maintenance/inference costs, and issue a final verdict.",
+      "expected_output": "Evaluates the 5 pillars, flags fatal disqualifiers (zero WTP in student demographic, thin LLM wrapper feature-not-product risk), critiques inference unit economics, and delivers a definitive REJECT or PIVOT verdict.",
+      "assertions": [
+        "Calculates quantitative scores across all 5 viability pillars (0-20 each)",
+        "Evaluates AI necessity and inference cost compression against free alternatives",
+        "Evaluates the 4 fatal disqualifiers (feature-not-product, zero WTP, non-software sufficiency, regulatory)",
+        "Issues an evidence-backed REJECT or PIVOT verdict with strongest failure reasons"
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "Solo-Developer SaaS Feasibility, MVP & Pre-Build Validation Experiment",
+      "prompt": "Act as a skeptical startup researcher for an independent full-stack developer evaluating a recurring-revenue SaaS idea for automated Shopify store broken-link and checkout-alert monitoring. Produce the 11-section output report including AI-vs-traditional automation assessment, realistic solo MVP, and a low-cost pre-build experiment.",
+      "expected_output": "Produces all 11 mandatory sections, recommends traditional deterministic automation over unnecessary AI, scopes a realistic 7-14 day solo MVP, designs a <= $50 validation experiment, and issues BUILD, VALIDATE FURTHER, PIVOT, or REJECT.",
+      "assertions": [
+        "Assesses whether traditional deterministic monitoring suffices before recommending AI",
+        "Evaluates development complexity, infrastructure costs, and ongoing maintenance burden for a solo developer",
+        "Designs a low-cost pre-development validation experiment with objective pass/fail thresholds",
+        "Outputs all 11 required sections ending with Recommendation (BUILD, VALIDATE FURTHER, PIVOT, or REJECT) and Source URLs with publication dates"
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "name": "Pre-Flight Report Verification with audit_idea_viability.py",
+      "prompt": "Audit a completed market opportunity report using the bundled CLI tool to verify scoring integrity, verdict alignment, and anti-confirmation bias.",
+      "expected_output": "Executes audit_idea_viability.py, verifies mathematical summation of viability dimensions, checks for competitor weakness and open-source presence, and verifies clean exit.",
+      "assertions": [
+        "Executes python3 scripts/audit_idea_viability.py with the --input flag",
+        "Verifies that individual dimension scores sum correctly to the reported total",
+        "Checks for contradictions between fatal disqualifiers and the final verdict",
+        "Confirms anti-confirmation bias checks passed with documented competitor weaknesses"
+      ],
+      "files": []
+    }
+  ]
+}
