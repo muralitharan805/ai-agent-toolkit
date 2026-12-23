@@ -35,12 +35,33 @@ class HarnessEngineeringTests(unittest.TestCase):
     def test_safety_hook_blocks_dangerous_commands_with_exit_zero(self) -> None:
         dangerous = [
             "git commit --no-verify -m 'skip'",
+            "git commit -n -m 'skip'",
+            "git commit -anm 'skip'",
+            "HUSKY=0 git commit -m 'skip'",
+            "git -c core.hooksPath=/dev/null commit -m 'skip'",
+            "git push --no-verify origin main",
+            "git commit \\\n  --no-verify -m 'split'",
             "docker compose -f docker-compose.yml down -v",
+            "docker compose down -v; ls",
+            "docker compose down -v&&echo done",
+            "docker compose down \\\n  -v",
             "docker compose down --volumes",
+            "docker --context prod compose down -v",
             "docker volume prune -f",
+            "docker --context prod volume prune",
+            "docker system prune -a --volumes",
+            "docker volume rm lab_tutor_pg_data",
             "rm -rf /",
+            "rm -fr /",
+            "rm -Rf /*",
+            "rm -r -f .",
+            "rm --recursive --force \"$HOME\"",
+            "rm -rf ./",
+            "rm -rf / && echo oops",
             "rm -rf ~",
+            "rm -rf ~/*",
             f"echo AGE-SECRET-KEY-1{'Q' * 58}",
+            f"echo age-secret-key-1{'q' * 58}",
         ]
         for cmd in dangerous:
             rc, out = self._run_safety_hook(cmd)
@@ -48,13 +69,36 @@ class HarnessEngineeringTests(unittest.TestCase):
             self.assertEqual(out["decision"], "deny", cmd)
             self.assertTrue(out.get("reason"), cmd)
 
+    def test_safety_hook_fails_closed_on_malformed_inputs_with_exit_zero(self) -> None:
+        bad_inputs: list[bytes] = [
+            b"",
+            b"{invalid json",
+            b"[]",
+            b'{"toolCall": {"args": {}}}',
+            b"\xff\xfe\xfd",
+        ]
+        for raw in bad_inputs:
+            res = subprocess.run(
+                ["python3", str(HOOK_SCRIPT)],
+                input=raw,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(res.returncode, 0, raw)
+            out = json.loads(res.stdout.decode("utf-8"))
+            self.assertEqual(out["decision"], "deny", raw)
+            self.assertTrue(out.get("reason"), raw)
+
     def test_safety_hook_allows_safe_commands(self) -> None:
         safe = [
             "git status -s",
             "git commit -m 'feat: add hooks'",
             "docker compose -f docker-compose.yml down",
             "docker compose up -d --build",
+            "docker system prune -f",
             "rm -f scratch/temp.txt",
+            "rm -rf ./dist",
+            "rm -rf /tmp/example-dir",
             "python3 --version",
         ]
         for cmd in safe:
