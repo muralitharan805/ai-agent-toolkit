@@ -16,7 +16,7 @@ Instead of hand-crafting agent instructions and context repeatedly inside every 
 
 1. [Local Context Manager (GUI)](#local-context-manager-gui)
 2. [Why This Toolkit Exists](#-why-this-toolkit-exists)
-3. [Core Concepts: Skills vs. Rules](#-core-concepts-skills-vs-rules)
+3. [Core Concepts: The 6 Antigravity Primitives](#-core-concepts-the-6-antigravity-primitives)
 4. [The 5-Pillar Modular Agent Skill Architecture](#-the-5-pillar-modular-agent-skill-architecture)
 5. [Antigravity Rules & Activation Trigger Strategies](#-antigravity-rules--activation-trigger-strategies)
 6. [Repository Directory Layout](#-repository-directory-layout)
@@ -59,31 +59,28 @@ Every engineering team adopting AI coding assistants faces the same operational 
 
 ---
 
-## 🧠 Core Concepts: Skills vs. Rules
+## 🧠 Core Concepts: The 6 Antigravity Primitives
 
-In modern agentic coding (specifically Google Antigravity IDE), agent customization is divided into two distinct, complementary primitives:
+In modern agentic coding (specifically Google Antigravity), customization spans **6 complementary primitives** — all authored once inside this repository and deployed via `bin/context.sh`:
 
 ```mermaid
 graph TD
     A[Agent Customization] --> B[Skills: How To Do X Well]
     A --> C[Rules: Non-Negotiable Boundaries]
-
-    B --> B1[Domain Knowledge Skills]
-    B --> B2[Procedural Execution Skills]
-    
-    C --> C1[Always On: Universal Invariants]
-    C --> C2[Model Decision: On-Demand Context]
-    C --> C3[Glob: Filetype Triggered]
-    C --> C4[Manual: @Mention Invocation]
+    A --> D[Subagents: Isolated Roles]
+    A --> E[Hooks: Deterministic Gates]
+    A --> F[Sidecars: Background Automations]
+    A --> G[Plugins: Toggleable Bundles]
 ```
 
-| Dimension | **Agent Skills** (`skills/`) | **Agent Rules** (`rules/`) |
-| :--- | :--- | :--- |
-| **Primary Purpose** | **Procedural & Domain Expertise** — Teaches the agent *how* to build features, deploy code, and leverage framework idioms. | **Hard Invariants & Constraints** — Enforces non-negotiable boundaries, prohibited anti-patterns, and project styles. |
-| **Architecture** | **5-Pillar Modular Directory Bundle** (`SKILL.md`, `references/`, `scripts/`, `assets/`, `evals/`) as a toolkit convention; optional folders depend on the skill. | **Single Markdown File** (`<rule-name>.md`) with YAML frontmatter (24,000 UTF-8-byte Antigravity file limit, after inline includes). |
-| **Standard** | [`agentskills.io`](https://agentskills.io) Open Standard. | Google Antigravity IDE Native Specification. |
-| **Discovery Model** | Progressive disclosure (Tier 1 name/description $\rightarrow$ Tier 2 instructions $\rightarrow$ Tier 3 deep assets). | Context-injected based on Trigger (`always_on`, `model_decision`, `glob`, `manual`). |
-| **Examples** | `angular-enterprise-forms`, `dockerfile-builder`, `eval-skill`. | `clean-code-standards.md`, `pnpm-mandatory-package-manager.md`. |
+| Primitive | Primary Purpose | Source Location | Key Limits / Notes |
+| :--- | :--- | :--- | :--- |
+| **Agent Skill** | Procedural & domain expertise | `<topic>/skills/SKILL.md` | 5-pillar bundle; < 500 lines (toolkit), 24,000 B preloaded body, 800 lines / 46,080 B per-read. |
+| **Agent Rule** | Hard invariants & constraints | `<topic>/rules/<name>.md` | 6,000–8,000 chars target; **24,000 UTF-8 B** limit after `@[label](path)` includes. |
+| **Custom Subagent** | Isolated worker / read-only auditor | `plugins/<name>/agents/<agent>.md` (or `<agent>/agent.md`) | Explicit least-privilege `tools:`, `mainAgent: false` for helpers; misspelled tool names can hang. |
+| **Lifecycle Hook** | Deterministic block, redact, inject, stop | `plugins/<name>/hooks.json` | Native camelCase protojson; exit `0` + `{"decision": "deny"}` (user/workspace failures fail open). |
+| **Sidecar** | Persistent worker / `CRON_TZ` automation | `plugins/<name>/sidecars/<id>/sidecar.json` | **Antigravity App + global plugin only** (`-g`); never runs in `.agents/plugins/` or CLI. |
+| **Canonical Plugin** | Single toggleable multi-target bundle | `plugins/<name>/plugin.json` | Selector-based (`skills[]`/`rules[]`, zero duplicate `SKILL.md`), compiled by `bin/plugin_compiler.py`. |
 
 > [!NOTE]
 > **Workflows**: Antigravity currently documents legacy workflows as deprecated but says they continue to work for now ([official migration guide](https://antigravity.google/docs/migration/workflows-to-skills)). This toolkit prefers **Procedural Skills** for new multi-step processes; `context.sh` still supports existing Antigravity workflows.
@@ -114,8 +111,8 @@ Every production-grade Skill in this repository follows the **5-Pillar Modular B
 
 #### 1. Pillar 1: Core Instruction (`SKILL.md`)
 The entry point for the agent. It enforces a **3-Tier Progressive Disclosure** model:
-- **Tier 1 (Frontmatter)**: `name` (kebab-case matching the folder) and `description` (1–1024 characters written in imperative third-person). This is all the agent sees during initial conversation indexing.
-- **Tier 2 (Body)**: Strictly under 500 lines. Focuses on personas, actionable execution phases, relative links to Pillar 2 references, and a mandatory `## Gotchas` section capturing non-obvious traps and failure points.
+- **Tier 1 (Frontmatter)**: `name` (kebab-case matching the folder) and `description` (1–1,024 characters; concise third-person with optional `"Don't use for..."` negative trigger). Supports optional `disable-slash-command` (hide from `/` menu) and `disable-model-invocation` (slash-only) booleans. Every active skill's `name`, path, and `description` share a **20,000-token** customization budget with subagents, workflows, and MCP tools.
+- **Tier 2 (Body)**: Under 500 lines (toolkit policy), under **24,000 UTF-8 bytes** (preloaded body truncation limit), and under **800 lines / 46,080 bytes** (per-read ceiling). Focuses on execution checklists, relative links to `references/`, and a mandatory `## Gotchas` section.
 
 #### 2. Pillar 2: Authoritative References (`references/`)
 Tier 3 deep-dive documentation loaded into the agent's context **only when specifically needed**:
@@ -145,7 +142,7 @@ Defines realistic prompts and assertions that can be used by deterministic grade
 
 ## ⚡ Antigravity Rules & Activation Trigger Strategies
 
-Antigravity Rules live as Markdown files inside `.agents/rules/` (Workspace) or `~/.gemini/GEMINI.md` (Global). Every rule must declare its activation trigger in its YAML frontmatter:
+Antigravity Rules live as Markdown files in `.agents/rules/*.md`, `AGENTS.md`, or `GEMINI.md` (Workspace + parent walk up to `.git`/`.jj` root) and `~/.gemini/AGENTS.md`, `~/.gemini/GEMINI.md`, `~/.gemini/config/{AGENTS,GEMINI}.md`, or `~/.gemini/config/rules/*.md` (Global). Rules inside `rules/` are scanned **one level deep** (register nested files in `rules.json`) and must declare a valid snake_case `trigger` (invalid/camelCase triggers are silently discarded):
 
 ```yaml
 ---
@@ -174,7 +171,7 @@ graph LR
 | **`always_on`** | `trigger: always_on` | **Heavy** (Loads full file on every turn) | Universal workspace invariants only (e.g. Clean Code Standards, Package Manager enforcement). |
 | **`model_decision`** | `trigger: model_decision`<br>`description: "..."` | **Optimal** (~30 tokens for catalog entry; loads file only when relevant) | **Recommended Default** for specialized domain knowledge, prompt generation, database schemas, and architectural patterns. |
 | **`glob`** | `trigger: glob`<br>`globs: "**/*.scss, src/**"` | **Targeted** (Loads only when matching files are active) | Language-specific syntax rules, styling guidelines, or test file constraints. |
-| **`manual`** | `trigger: manual` | **Zero Baseline** (Loads only on explicit mention) | Rare, high-friction operational workflows (e.g. major migration or database wipe runbooks). |
+| **`manual`** | `trigger: manual` | **Zero Baseline** (Loads only on explicit `@` mention; not supported in Antigravity CLI) | Rare, high-friction operational runbooks (e.g. major migration or audit checklists). |
 
 > [!TIP]
 > **Token Budget Best Practice**: Never default to `always_on` for specialized rules. Using `model_decision` or `glob` keeps your active context window lightweight and prevents token bloat!
@@ -192,46 +189,74 @@ ai-agent-toolkit/
 ├── domains/                # Domain-specific consumer context
 ├── shared/                 # Cross-cutting consumer context
 │
-├── tools/generators/                # Toolkit authoring/evaluation tools (opt-in)
-│   ├── generate-skill/
-│   ├── generate-rule/
-│   ├── generate-prompt/
-│   ├── generate-agent-suite/
-│   ├── eval-skill/
-│   ├── audit-agent-toolkit/
-│   └── consolidate-agent-toolkit/
+├── tools/                           # Toolkit authoring & packaging tools (opt-in)
+│   ├── generators/                  # 11 authoring, validation, eval & audit tools
+│   │   ├── generate-agent-suite/    # 6-primitive orchestrator + verify_suite.py
+│   │   ├── generate-skill/
+│   │   ├── generate-rule/
+│   │   ├── generate-subagent/
+│   │   ├── generate-hook/
+│   │   ├── generate-sidecar/
+│   │   ├── generate-plugin/
+│   │   ├── generate-prompt/
+│   │   ├── eval-skill/
+│   │   ├── consolidate-agent-toolkit/
+│   │   └── audit-agent-toolkit/
+│   └── packagers/
+│       └── export-skills/           # ChatGPT & Gemini dual-mode exporter
+│
+├── plugins/                         # Canonical selector-based bundles (zero duplicate SKILL.md)
+│   ├── agent-suite-builder/         # Bundles the 10-skill suite orchestrator & validators
+│   ├── docker-ops/
+│   ├── interactive-lab-tutor/
+│   ├── safety-guardrails/
+│   └── vps-cicd/
+│
+├── apps/
+│   └── context-manager/             # Local browser GUI (skills, rules & plugin builder)
 │
 ├── bin/
-│   ├── context.sh          # Primary tool-aware sync/cleanup CLI
-│   └── toolkit_manifest.py # Ownership manifest + safe cleanup helper
+│   ├── context.sh                   # Primary tool-aware sync/compile/export/cleanup CLI
+│   ├── plugin_compiler.py           # Canonical plugin validator & multi-target compiler
+│   ├── budget_report.py             # Active-rule byte & 20k token budget reporter
+│   └── toolkit_manifest.py          # Ownership manifest + safe cleanup helper
 │
 ├── tests/
-├── docs/reference-specs/   # Attributed Agent Skills docs + official reference links
+├── docs/reference-specs/            # Attributed Agent Skills docs + official reference links
 └── .github/workflows/
 ```
 
-`frameworks/`, `infra/`, `domains/`, and `shared/` are the consumer catalog. `tools/generators/` is intentionally excluded from default workspace sync and `--all`. Select a `tools/generators/...` path explicitly only when developing the toolkit itself.
+`frameworks/`, `infra/`, `domains/`, and `shared/` are the consumer catalog. Both `tools/` and `plugins/` are intentionally excluded from default workspace sync and `--all`. Select them explicitly when needed.
 
 ---
 
 ## 🛠️ Built-in AI Generators & Developer Tooling
 
-Authoring utilities live under `tools/generators/<tool>/skills/`.
+Authoring utilities live under `tools/generators/<tool>/skills/` and can be deployed together via the canonical **`plugins/agent-suite-builder`** plugin. Use `uv run` so PEP 723 dependencies resolve automatically (`python3` also works when `pyyaml` is pre-installed):
 
 ```bash
-# Validate an individual skill
-uv run tools/generators/generate-skill/skills/scripts/validate_skill.py \
-  frameworks/angular/angular-enterprise-forms/skills
+# Strict validators for all 6 primitives
+uv run tools/generators/generate-skill/skills/scripts/validate_skill.py --strict <skill-path>
+uv run tools/generators/generate-rule/skills/scripts/validate_rule.py --strict <rule-path>
+uv run tools/generators/generate-subagent/skills/scripts/validate_subagent.py --strict <agent-path>
+uv run tools/generators/generate-hook/skills/scripts/validate_hook.py --strict <hooks.json>
+uv run tools/generators/generate-sidecar/skills/scripts/validate_sidecar.py --strict <sidecar.json>
+uv run tools/generators/generate-plugin/skills/scripts/validate_plugin.py --strict <plugin-dir>
 
-# Run deterministic eval checks
-uv run tools/generators/eval-skill/skills/scripts/run_evals.py \
-  frameworks/angular/angular-enterprise-forms/skills --save-grading
+# Verify an entire module, all generators, or a compiled plugin (all 6 primitives)
+uv run tools/generators/generate-agent-suite/skills/scripts/verify_suite.py --strict tools/generators
 
-# Explicitly sync an authoring tool into a toolkit-development workspace
-./bin/context.sh -w tools/generators/generate-skill --target /path/to/toolkit-development-workspace
+# Check eval schema & deterministic checks (semantic assertions remain not_evaluated)
+uv run tools/generators/eval-skill/skills/scripts/run_evals.py <skill-path> --dry-run
+
+# Check active-rule byte & 20,000-token budgets across all plugins
+python3 bin/budget_report.py --all-plugins --strict
+
+# Install the full 10-skill suite orchestrator plugin into a toolkit-dev workspace
+./bin/context.sh -w plugins/agent-suite-builder --tool antigravity --target .
 ```
 
-The authoring tools are not part of normal consumer sync. Ordinary users can clone this repository and run `context.sh` directly; installing generator skills is **optional** and only needed when authoring or updating toolkit context.
+The authoring tools are not part of normal consumer sync. Ordinary users can clone this repository and run `context.sh` directly; installing `agent-suite-builder` is **optional** and only needed when authoring or updating toolkit context.
 
 ---
 
@@ -250,10 +275,10 @@ Antigravity is the default tool.
 
 | Tool | Workspace destination | Supported context |
 | :--- | :--- | :--- |
-| `antigravity` | `<project>/.agents/` | Skills, rules, workflows, plugins |
-| `codex` | `<project>/.agents/skills/` and `<project>/AGENTS.md` | Skills and instructions |
+| `antigravity` | `<project>/.agents/` | Skills, rules, workflows, compiled plugins (`.agents/plugins/<name>/`) |
+| `codex` | `<project>/.agents/skills/`, `<project>/AGENTS.md`, `.codex/plugins/<name>/` | Skills, instructions, and compiled plugins (hooks omitted) |
 | `cursor` | `<project>/.agents/skills/` | Skills |
-| `claude` | `<project>/.claude/skills/` | Skills |
+| `claude` | `<project>/.claude/skills/`, `<project>/CLAUDE.md`, `.claude/plugins/<name>/` | Skills and compiled plugins (rules merged into `CLAUDE.md` envelope) |
 
 Unsupported context types are reported and skipped instead of being copied into an incorrect directory.
 
@@ -316,7 +341,7 @@ For Codex, global sync installs skills into `~/.agents/skills/` and combines sel
 ./bin/context.sh -g --tool codex --clean
 ```
 
-Codex workspace sync uses the same managed block in the project root `AGENTS.md`. In either scope, selected rule bodies become instructions for that scope, with Antigravity activation triggers removed. Antigravity workflows and plugins are reported as unsupported in Codex.
+Codex workspace sync uses the same managed block in the project root `AGENTS.md`. In either scope, selected rule bodies become instructions for that scope, with Antigravity activation triggers removed. Canonical plugins compile to `.codex/plugins/<name>/` (hooks are not emitted in Codex plugin roots); Antigravity workflows remain unsupported in Codex.
 
 Codex cleanup removes the selected skill claims and managed instructions. Pass a selector with `--clean` to remove only that module. Sync and cleanup reject malformed toolkit block markers before changing installed context. Start a new Codex session to load updated instructions.
 
@@ -506,21 +531,24 @@ Sync specific context modules to your preferred AI coding assistant:
 
 The toolkit repository remains the source of truth; the manifest tracks only what the toolkit installs into each destination. After syncing, open your target app in the selected AI coding tool and work with the installed skills. Antigravity installs skills and applicable rules. Codex installs skills and adds selected rule bodies to `AGENTS.md`. Cursor and Claude workspace sync installs skills.
 
-### 3. Optional: install authoring skills for the toolkit maintainer
+### 3. Optional: install authoring tools via `agent-suite-builder` plugin
 
-This step is **not required** to consume existing context. To create/update skills and rules inside the toolkit repository using an AI coding agent, explicitly install the orchestrator plus its companion generators:
+This step is **not required** to consume existing context. To create/update Skills, Rules, Subagents, Hooks, Sidecars, and Plugins inside `ai-agent-toolkit` from chat, install the canonical **`plugins/agent-suite-builder`** plugin (bundles all 10 orchestrator/generator/audit skills with zero duplicate `SKILL.md` files):
 
 ```bash
-./bin/context.sh -w \
-  tools/generators/generate-agent-suite \
-  tools/generators/generate-skill \
-  tools/generators/generate-rule \
-  shared/ai-agent-toolkit \
-  --tool antigravity --target .
+# Compile & install into this workspace (.agents/plugins/agent-suite-builder/)
+./bin/context.sh -w plugins/agent-suite-builder --tool antigravity --target .
+
+# Optional: validate & install globally with the official Antigravity CLI (compiled output only!)
+agy plugin validate --strict .agents/plugins/agent-suite-builder
+agy plugin install .agents/plugins/agent-suite-builder
 ```
 
-For Codex, change the tool to `--tool codex`. Codex also merges selected rule
-bodies into the project `AGENTS.md`.
+> [!TIP]
+> **Sidecars require global deployment:** If a plugin bundles `sidecars/`, deploy it with `./bin/context.sh -g plugins/<name> --tool antigravity` (Antigravity App only — workspace `.agents/plugins/` and CLI never execute sidecars).
+> **Cross-repo authoring tip:** When invoking `agent-suite-builder` from another project, mount `ai-agent-toolkit` (`agy --add-dir /path/to/ai-agent-toolkit`) or add a local-only personal rule in `~/.gemini/config/rules/` pointing to your checkout so generated files stay inside this repo.
+
+For Codex or Claude Code, compile the same canonical plugin with `--tool codex` or `--tool claude`.
 
 #### Author context with Claude Code
 
@@ -562,10 +590,10 @@ The generator will:
 3. Include explicit negative constraints (zero `any`, no untyped `FormGroup`, mandatory typed interfaces) and write files when filesystem access is available; otherwise provide proposed edits without claiming they were applied.
 
 ### Step 2: Validate the Generated Context Locally
-Before synchronizing, run the automated validation gate:
+Before synchronizing, run the strict validation gate:
 ```bash
-python3 tools/generators/generate-skill/skills/scripts/validate_skill.py \
-  frameworks/angular/angular-enterprise-forms/skills
+uv run tools/generators/generate-agent-suite/skills/scripts/verify_suite.py --strict \
+  frameworks/angular/angular-enterprise-forms
 ```
 Only report **actual** validator output and exit status. The presence of `evals.json` cases does not mean agent evaluations were executed; the separate eval runner is used for deterministic checks.
 
@@ -616,12 +644,12 @@ We welcome contributions from open-source developers! Follow these steps to cont
    - Scaffold the 5 pillars: `SKILL.md`, `references/`, `scripts/`, `assets/`, and `evals/evals.json`.
 3. **Automated Validation**:
    ```bash
-   uv run tools/generators/generate-skill/skills/scripts/validate_skill.py [path-to-skill]
+   uv run tools/generators/generate-skill/skills/scripts/validate_skill.py --strict [path-to-skill]
    ```
-   Require successful validation (exit code 0), resolve errors, and review warnings; don't treat catalog eval definitions as executed agent tests.
-4. **Deterministic evaluation checks (not a live agent benchmark)**:
+   Require successful validation (exit code 0), resolve errors and warnings; don't treat catalog eval definitions as executed agent tests.
+4. **Eval Schema Dry-Run (not a live agent benchmark)**:
    ```bash
-   uv run tools/generators/eval-skill/skills/scripts/run_evals.py [path-to-skill] --save-grading
+   uv run tools/generators/eval-skill/skills/scripts/run_evals.py [path-to-skill] --dry-run
    ```
 
 ### Adding a New Rule
@@ -630,7 +658,7 @@ We welcome contributions from open-source developers! Follow these steps to cont
 3. Specify an efficient trigger: `model_decision` (for on-demand guidance) or `glob` with a quoted comma-separated string such as `globs: "**/*.ts, **/*.tsx"`. Reserve `always_on` for universal invariants.
 4. Validate with:
    ```bash
-   uv run tools/generators/generate-rule/skills/scripts/validate_rule.py [path-to-rule.md]
+   uv run tools/generators/generate-rule/skills/scripts/validate_rule.py --strict [path-to-rule.md]
    ```
 
 ### Submission

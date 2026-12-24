@@ -4,6 +4,7 @@
   "displayName": "Agent Suite Builder",
   "version": "1.0.0",
   "description": "Orchestrates authoring and strict validation of Skills, Rules, Subagents, Hooks, Sidecars, and canonical Plugins inside ai-agent-toolkit.",
+  "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "Design and scaffold a suite for this feature inside ai-agent-toolkit",
     "Add a read-only auditor subagent and PreToolUse safety hook bundled as a plugin",

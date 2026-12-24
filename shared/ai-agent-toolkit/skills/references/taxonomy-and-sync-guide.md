@@ -1,7 +1,9 @@
 # Toolkit Taxonomy & Dynamic Synchronization Reference Guide
 
+> Updated 2026-12-24 to reflect all 6 Antigravity customization primitives, `plugins/`, `apps/context-manager/`, and `bin/plugin_compiler.py`.
+
 ## 1. Overview
-The `ai-agent-toolkit` repository (`muralitharan805/ai-agent-toolkit`) is the single source of truth for agent customization across all engineering projects. It is organized into distinct categories designed for dynamic discovery and physical synchronization.
+`ai-agent-toolkit` (`muralitharan805/ai-agent-toolkit`) is the single source of truth for reusable agent customizations across projects and coding agents (**Antigravity**, **Claude Code**, **OpenAI Codex**, and **Cursor**).
 
 ---
 
@@ -9,88 +11,85 @@ The `ai-agent-toolkit` repository (`muralitharan805/ai-agent-toolkit`) is the si
 
 ```text
 ai-agent-toolkit/
-├── frameworks/             # Language & Framework-Specific Context
-│   ├── angular/            # Modern Angular 19+ (Signals, Standalone, Zoneless, M3, Reactive Forms)
-│   ├── nestjs/             # NestJS Clean Architecture, DTOs, Functional Guards, Microservices
-│   └── strapi-v5/          # Strapi Headless CMS schemas & dynamic binding rules
+├── frameworks/                 # Language & framework modules (<fw>/<topic>/{skills,rules}/)
+│   ├── angular/
+│   ├── nestjs/
+│   └── strapi-v5/
 │
-├── infra/                  # Cloud, Infrastructure & DevOps Context
-│   ├── cloudflare/         # Cloudflare Pages (CSR) & Workers (SSR) edge runtime deployments
-│   ├── docker/             # Multi-stage Dockerfiles, Compose v2 orchestrations, BuildKit, hardening
-│   ├── github-actions/     # Automated VPS SSH deployment pipelines & CI/CD workflows
-│   ├── postgres/           # PostgreSQL indexing, migrations, pgvector, and query optimization
-│   └── redis/              # Distributed caching modules and cache invalidation strategies
+├── infra/                      # Cloud, infrastructure & DevOps modules
+│   ├── cloudflare/
+│   ├── docker/
+│   ├── github-actions/
+│   ├── postgres/
+│   ├── redis/
+│   └── sops-age/
 │
-├── shared/                 # Cross-Cutting Consumer Engineering Standards
-│   ├── ai-agent-toolkit/   # Repository architecture, authoring standards, and sync context (THIS SKILL)
-│   ├── code-quality/       # Clean Code, TSDoc comments, and zero-any type enforcement
-│   ├── communication/      # Thanglish language matching & senior mentorship persona
-│   ├── git/                # Conventional Commits, GitHub Issue & PR automation
-│   ├── google-suite/       # GA4 Analytics, SEO sitemaps, and AdSense monetization integration
-│   ├── logging/            # Structured JSON logs, correlation ID propagation & secret masking
-│   ├── package-management/ # Strict pnpm package manager and Corepack enforcement
-│   └── security/           # OWASP Top 10 mitigation, secret scanning & pentest audits
+├── shared/                     # Cross-cutting consumer standards
+│   └── ai-agent-toolkit/       # Repo architecture, authoring rules, and sync context
 │
-├── domains/                # Domain / project-specific context
-│   ├── README.md           # Public-domain contribution policy; private modules excluded
-
-
-
+├── domains/                    # Reviewed public extensions only (private modules gitignored)
 │
-├── tools/                  # Internal toolkit tools; dynamic family root
-│   └── generators/         # Generator/evaluator/validator tool family
-│       ├── generate-skill/
-│       ├── generate-rule/
-│       ├── generate-agent-suite/
-│       └── ...
+├── tools/                      # Internal toolkit tools (dynamic families; excluded from --all)
+│   ├── generators/             # 11 generator, validator, eval, consolidation & audit tools
+│   │   ├── generate-agent-suite/
+│   │   ├── generate-skill/
+│   │   ├── generate-rule/
+│   │   ├── generate-subagent/
+│   │   ├── generate-hook/
+│   │   ├── generate-sidecar/
+│   │   ├── generate-plugin/
+│   │   ├── generate-prompt/
+│   │   ├── eval-skill/
+│   │   ├── consolidate-agent-toolkit/
+│   │   └── audit-agent-toolkit/
+│   └── packagers/              # Export packagers (export-skills)
 │
-└── bin/                    # Runtime automation scripts
-    └── context.sh          # Tool-aware sync and cleanup engine
+├── plugins/                    # Canonical selector-based plugins (zero duplicate SKILL.md)
+│   ├── agent-suite-builder/
+│   ├── docker-ops/
+│   ├── interactive-lab-tutor/
+│   ├── safety-guardrails/
+│   └── vps-cicd/
+│
+├── apps/
+│   └── context-manager/        # Local browser GUI (browse, diff, install, create plugins)
+│
+└── bin/
+    ├── context.sh              # Tool-aware sync, compile, export & cleanup CLI
+    ├── plugin_compiler.py      # Canonical plugin validator & multi-target compiler
+    ├── budget_report.py        # Active-rule byte/token budget checker
+    └── toolkit_manifest.py     # SHA-256 ownership manifest & safe cleanup helper
 ```
 
 ---
 
+## 3. Tools & Plugins Taxonomy
 
----
+`tools/` stores toolkit-internal capabilities (`tools/<family>/<tool-name>/{skills,rules}/`). `generators/` and `packagers/` are dynamic families discovered recursively, not hardcoded special cases.
 
-## 3. Tools Taxonomy
+`plugins/<name>/plugin.json` composes existing modules across `frameworks/`, `infra/`, `domains/`, `shared/`, and `tools/` using canonical `skills[]` and `rules[]` selectors (plus optional `agents/`, `hooks.json`, `mcp.json`, `sidecars/`, `themes/`, `auth.json`, `assets/logo.svg`, and `README.md`).
 
-`tools/` is separate from consumer context. It stores capabilities used to create or maintain the toolkit itself.
-
-```text
-tools/<family>/<tool-name>/
-├── skills/
-│   ├── SKILL.md
-│   ├── references/
-│   ├── scripts/
-│   ├── assets/
-│   └── evals/
-└── rules/                  # optional
-```
-
-`generators/` is the current first family. Future families can be introduced without changing the resolver. New tools must be discovered by recursive directory structure, not by a hardcoded tool-name registry.
-
-Placement examples:
-- Angular application guidance → `frameworks/angular/...`
-- reusable security standard → `shared/security-...`
-- new context generator → `tools/generators/<name>/`
-- future validator family → `tools/validators/<name>/`
-
-`tools/` is never part of default consumer `--all` sync. It must be selected explicitly.
+- Both `tools/` and `plugins/` are excluded from consumer `--all` syncs (`CONSUMER_ROOTS` only).
+- Never duplicate canonical `SKILL.md` files into `plugins/<name>/skills/`.
+- Never nest `skills/<topic>/SKILL.md` inside `ai-agent-toolkit` source modules; keep `SKILL.md` directly inside `skills/`.
 
 ---
 
 ## 4. Dynamic Sync Engine Protocol (`bin/context.sh`)
 
-The sync script is a zero-hardcoding bash engine. It dynamically resolves paths without hardcoded module lists and performs safe, physical file replacement (no symlinks).
+`bin/context.sh` performs safe, symlink-free physical copies tracked in `.toolkit-manifest.json`.
 
-### Key Execution Flags:
-- `-w, --workspace`: Select workspace mode. Use `--target <path>` for the project root.
-- `-g, --global`: Select global mode. Global support currently targets Antigravity only.
-- `--all`: Syncs consumer roots (`frameworks`, `infra`, `shared`, `domains`) and excludes `tools/`.
-- `--preset <name>`: Syncs predefined bundles (e.g., `fullstack-app`, `nestjs-api`).
+### Key Execution Flags
+- `-w, --workspace`: Workspace mode with `--target <project>` (default tool: `antigravity`).
+- `-g, --global`: Global mode (supports `antigravity`, `codex`, and `claude`; `cursor` is workspace-only).
+- `--all`: Syncs consumer roots (`frameworks`, `infra`, `domains`, `shared`) only — never `tools/` or `plugins/`.
+- `-p, --preset <name>`: Syncs predefined bundles (e.g., `angular-spa`, `nestjs-api`, `fullstack-app`).
+- `-e, --export` / `-P`: Dual-mode exports (ZIP archives and XML system prompts) for ChatGPT and Gemini.
+- `--clean` / `--force-clean`: Safely removes manifest-owned targets (preserving locally modified files unless forced).
 
-### Synchronization Rules:
-1. **Manifest Ownership**: Unmanaged destination content is preserved. Toolkit-managed content is tracked by source, target, kind, scope, tool, and installed hash.
-2. **Tagged Envelope in `GEMINI.md`**: Global rules synced via `-g` are stripped of frontmatter and merged exclusively between `<!-- AGENT_TOOLKIT_START -->` and `<!-- AGENT_TOOLKIT_END -->` inside `~/.gemini/GEMINI.md`. Automatic backups are created at `~/.gemini/GEMINI.md.bak`.
-3. **Token Budget Ceiling**: The script actively checks character counts to avoid exceeding Antigravity's 12,000-character limit.
+### Synchronization & Budget Rules
+1. **Manifest Ownership**: Tracks `source`, `target`, `kind`, `scope`, `tool`, `tools[]`, and SHA-256 `hash`. Unmanaged content and local modifications are preserved by default.
+2. **Plugin Compilation (`bin/plugin_compiler.py`)**: Compiles canonical `plugin.json` into tool-native outputs (`.agents/plugins/<name>/`, `.claude/plugins/<name>/`, `.codex/plugins/<name>/`), strips selector keys, skips `__pycache__/*.pyc`, normalizes `0755`/`0644` permissions, normalizes `globs` arrays to quoted comma-separated strings, and wraps Claude/Codex plugin rules in `<!-- AGENT_TOOLKIT_START -->` / `<!-- AGENT_TOOLKIT_END -->` envelopes.
+3. **Sidecar Constraint**: Plugins bundling `sidecars/` must deploy globally (`./bin/context.sh -g plugins/<name> --tool antigravity`); Antigravity App never executes sidecars from `.agents/plugins/`, and Antigravity CLI does not run sidecars.
+4. **Tagged Envelope in `GEMINI.md`**: Global Antigravity rules merge cleanly between `<!-- AGENT_TOOLKIT_START -->` and `<!-- AGENT_TOOLKIT_END -->` inside `~/.gemini/GEMINI.md` (with `.bak` backup).
+5. **Size & Token Budgets**: Per-rule hard limit is **24,000 UTF-8 bytes after expanding `@[label](path)` includes** (toolkit target: 6,000–8,000 chars). Active global/`always_on` rules share a **20,000-token** budget, separate from the **20,000-token** skills/subagents/workflows/MCP customization budget.

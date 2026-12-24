@@ -138,22 +138,34 @@ def scan_for_secrets(text: str, source_label: str) -> list[str]:
     return findings
 
 
+IGNORED_DIR_NAMES = {"__pycache__"}
+IGNORED_FILE_SUFFIXES = {".pyc", ".pyo"}
+
+
 def copy_tree_physical(source: Path, destination: Path) -> None:
-    """Copy a directory tree physically while rejecting symlinks."""
+    """Copy a directory tree physically while rejecting symlinks and build caches."""
     ensure_no_symlink(source)
     if destination.exists():
         shutil.rmtree(destination)
     destination.mkdir(parents=True, exist_ok=True)
+    os.chmod(destination, 0o755)
     for item in sorted(source.rglob("*"), key=lambda p: p.as_posix()):
+        rel = item.relative_to(source)
+        if any(part in IGNORED_DIR_NAMES for part in rel.parts):
+            continue
+        if item.is_file() and item.suffix in IGNORED_FILE_SUFFIXES:
+            continue
         if item.is_symlink():
             raise ValueError(f"Symlink inside source tree is not supported: {item}")
-        rel = item.relative_to(source)
         target = destination / rel
         if item.is_dir():
             target.mkdir(parents=True, exist_ok=True)
+            os.chmod(target, 0o755)
         elif item.is_file():
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(item, target)
+            is_exec = bool(item.stat().st_mode & 0o111)
+            os.chmod(target, 0o755 if is_exec else 0o644)
 
 
 def resolve_toolkit_path(toolkit_root: Path, selector: str) -> Path | None:
@@ -397,6 +409,7 @@ def inspect_plugin(plugin_dir: Path, toolkit_root: Path) -> dict[str, Any]:
 def write_json(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    os.chmod(path, 0o644)
 
 
 def _validate_manifest_presentation(
@@ -679,10 +692,15 @@ def compile_plugin(plugin_dir: Path, toolkit_root: Path, tool: str, output_dir: 
     if output_dir.exists():
         shutil.rmtree(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
+    os.chmod(output_dir, 0o755)
 
     copy_common_extras(Path(info["plugin_dir"]), output_dir)
+    skills_root = output_dir / "skills"
+    if info["skills"]:
+        skills_root.mkdir(parents=True, exist_ok=True)
+        os.chmod(skills_root, 0o755)
     for skill_name, skill_src in sorted(info["skills"].items()):
-        copy_tree_physical(Path(skill_src), output_dir / "skills" / skill_name)
+        copy_tree_physical(Path(skill_src), skills_root / skill_name)
 
     if tool == "antigravity":
         hint = emit_antigravity(info, output_dir)
