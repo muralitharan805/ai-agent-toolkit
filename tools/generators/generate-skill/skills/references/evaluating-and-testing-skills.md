@@ -12,7 +12,7 @@ The `evals/` directory is **never loaded into the agent's context during active 
 
 ## 2. Test Cases Specification (`evals/evals.json`)
 
-Test cases live under `<skill-name>/evals/evals.json`. Each test case defines a realistic user request, human-readable expected output, and objective assertions:
+Test cases live under `<topic>/skills/evals/evals.json` in `ai-agent-toolkit` (or `<skill-name>/evals/evals.json` in consumer `.agents/skills/`). Each test case defines a realistic user request, human-readable expected output, and objective assertions:
 
 ```json
 {
@@ -52,9 +52,11 @@ Test cases live under `<skill-name>/evals/evals.json`. Each test case defines a 
 
 ---
 
-## 3. Trigger Evaluation Queries (`eval_queries.json`)
+## 3. Trigger Evaluation Queries (`eval_queries.json` — Manual / Optional Convention)
 
-To verify that the skill's `description` field triggers reliably, author a set of 15–20 queries split into positive and negative test cases:
+> **Tooling Note**: `tools/generators/eval-skill/skills/scripts/run_evals.py` does not currently execute or grade `eval_queries.json`, and `validate_skill.py` does not validate it. Maintain it as an optional manual benchmark when tuning `description` keywords and negative triggers.
+
+To verify that the skill's `description` field triggers reliably without over-triggering, author a set of 15–20 queries split into positive and negative test cases:
 
 ```json
 [

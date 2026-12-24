@@ -1,7 +1,9 @@
 ---
 description: "[Clear, descriptive third-person statement detailing what this rule governs, technologies affected, and when it applies.]"
-trigger: model_decision # Options: model_decision | glob | always_on | manual
-# globs: "src/**/*.ts, src/**/*.tsx" # Required only for glob; comma-separated string
+trigger: model_decision # Options: model_decision | glob | always_on | manual (CLI does not support @ mentions for manual)
+# globs: "src/**/*.ts, src/**/*.tsx" # Required only for glob; quoted comma-separated string (NOT a YAML list)
+framework_version: "[Target framework/tool version, e.g., NestJS 11]"
+last_verified_date: "[ISO date YYYY-MM-DD, e.g., 2026-12-24]"
 ---
 
 # [Rule Title / Functional Identifier]
