@@ -57,8 +57,9 @@ When absorbing a secondary skill into a master bundle:
 2. Remove the empty or redundant secondary directory.
 3. Run automated validation:
    ```bash
-   python3 tools/generators/generate-skill/skills/scripts/validate_skill.py <master-skill-path>
-   python3 tools/generators/eval-skill/skills/scripts/run_evals.py <master-skill-path> --save-grading
+   uv run tools/generators/generate-skill/skills/scripts/validate_skill.py --strict <master-skill-path>
+   uv run tools/generators/generate-rule/skills/scripts/validate_rule.py --strict <master-rule-path>
+   uv run tools/generators/eval-skill/skills/scripts/run_evals.py <master-skill-path> --dry-run
    ```
 4. Sync the updated clean context to `.agents/` and `~/.gemini/`.
 
@@ -68,5 +69,5 @@ When absorbing a secondary skill into a master bundle:
 - When merging two overlapping `.md` rules:
   - Consolidate common constraints.
   - Choose the optimal trigger (`model_decision` or `glob`).
-  - Target 6,000–8,000 characters (hard ceiling of 12,000 characters).
-  - Validate with `validate_rule.py`.
+  - Target 6,000–8,000 characters (platform hard limit: 24,000 UTF-8 bytes after expanding `@[label](path)` includes).
+  - Validate with `validate_rule.py --strict`.

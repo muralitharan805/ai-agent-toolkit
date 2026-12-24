@@ -1,0 +1,32 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "docker-ops",
+  "displayName": "Docker Ops",
+  "version": "1.0.0",
+  "description": "Reusable Docker bundle combining multi-stage Dockerfile authoring, BuildKit optimization, 6-file modular Compose v2 orchestration, runtime hardening, and containerization rules.",
+  "skills": [
+    "infra/docker/dockerfile-builder",
+    "infra/docker/buildkit-optimizer",
+    "infra/docker/compose-architect",
+    "infra/docker/container-hardener",
+    "infra/sops-age"
+  ],
+  "rules": [
+    "infra/docker/containerization-best-practices/rules/docker-production-containerization-rules.md",
+    "infra/sops-age/rules/sops-age-rules.md"
+  ],
+  "author": {
+    "name": "ai-agent-toolkit",
+    "url": "https://github.com/muralitharan805/ai-agent-toolkit"
+  },
+  "license": "MIT",
+  "keywords": [
+    "docker",
+    "buildkit",
+    "compose",
+    "dockerfile",
+    "hardening",
+    "plugin",
+    "docker secrets"
+  ]
+}

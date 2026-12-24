@@ -22,6 +22,10 @@ Once a skill activates, every token in `SKILL.md` directly competes with the use
 - DO provide proprietary business rules, domain schemas, specific library quirks, and project directory mappings.
 - Ask: *"Would a senior software engineer or modern LLM get this wrong without being told?"* If no, remove it.
 
+### Protect the 20,000-Token Customization Budget & Add Negative Triggers
+- Every active user skill counts its `name`, path, and `description` toward a shared **20,000-token** budget (alongside custom subagents, workflows, and MCP tools). When exceeded, Antigravity evicts the largest descriptions first.
+- Keep `description` tight and add one concise **negative trigger** sentence (`"Don't use for <look-alike task> (use <sibling-skill> instead)."`) to prevent over-triggering as your skill library grows.
+
 ### Design Coherent, Composable Units
 - Scope skills like functions: each skill should encapsulate one coherent domain or lifecycle.
 - Avoid "do everything" monolithic skills. Instead of `backend-fullstack-dev`, separate into `nestjs-module-authoring`, `postgres-multi-schema-architecture`, and `caching-strategies`.
@@ -67,7 +71,7 @@ Whenever an agent makes a mistake during real-world task execution, capture the 
 ## 5. Concrete Output Format Templates
 Agents adhere to structure significantly better when shown concrete markdown or JSON templates rather than descriptive prose:
 
-```markdown
+````markdown
 ## Output Report Structure
 When generating the analysis, adhere to this format:
 
@@ -80,4 +84,4 @@ When generating the analysis, adhere to this format:
 1. **[CVE or OWASP Category]**: [Concise description]
    - *Remediation*: [Actionable code snippet]
 ```
-```
+````

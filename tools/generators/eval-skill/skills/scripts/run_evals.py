@@ -85,12 +85,15 @@ def validate_test_cases(evals_data: Dict[str, Any]) -> Tuple[List[Dict[str, Any]
             continue
 
         test_id = item.get("id")
-        if test_id is None:
-            errors.append(f"evals[{index}] is missing required field 'id'.")
-        elif test_id in seen_ids:
+        if test_id is None or isinstance(test_id, bool):
+            errors.append(f"evals[{index}] must define a non-boolean 'id'.")
+        elif (type(test_id), test_id) in seen_ids:
             errors.append(f"Duplicate test ID '{test_id}' detected at evals[{index}].")
         else:
-            seen_ids.add(test_id)
+            seen_ids.add((type(test_id), test_id))
+
+        if "files" in item and not isinstance(item["files"], list):
+            errors.append(f"evals[{index}] (id: {test_id}) field 'files' must be an array of paths.")
 
         prompt = item.get("prompt")
         if not prompt or not isinstance(prompt, str):
@@ -157,6 +160,8 @@ def run_evaluation(
         test_name = item.get("name", f"Test Case #{test_id}")
         assertions = item.get("assertions", [])
         expected_files = item.get("files", [])
+        if not isinstance(expected_files, list):
+            expected_files = []
 
         case_assertions_total = len(assertions)
         total_assertions += case_assertions_total

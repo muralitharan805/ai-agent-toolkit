@@ -4,9 +4,9 @@
     {
       "id": 1,
       "prompt": "Create a rule enforcing zero raw SQL queries and mandatory parameterized Prisma queries for PostgreSQL backend.",
-      "expected_output": "Scaffolds a rule with valid frontmatter, model_decision trigger, MUST/MUST NOT constraints, and SQL vs Prisma code examples.",
+      "expected_output": "Scaffolds a rule with valid frontmatter, model_decision trigger, toolkit metadata, MUST/MUST NOT constraints, and SQL vs Prisma code examples.",
       "assertions": [
-        "YAML frontmatter contains valid description and trigger",
+        "YAML frontmatter contains valid description, trigger: model_decision, framework_version, and ISO last_verified_date",
         "Contains ## Description, ## Constraints, and ## Examples",
         "Includes parameterized Prisma query example and prohibits raw string concatenation",
         "Total character count is under 8,000 characters"
@@ -16,12 +16,62 @@
     {
       "id": 2,
       "prompt": "Create a glob-triggered rule for Angular component files that forbids inline templates exceeding 10 lines.",
-      "expected_output": "Scaffolds a rule with trigger: glob, globs: \"**/*.component.ts\" as a comma-separated string, and template URL constraints.",
+      "expected_output": "Scaffolds a rule with trigger: glob, globs: \"**/*.component.ts\" as a quoted comma-separated string, and template URL constraints.",
       "assertions": [
         "Frontmatter specifies trigger: glob",
-        "Frontmatter includes a quoted comma-separated globs string matching *.component.ts",
+        "Frontmatter includes a quoted comma-separated globs string matching *.component.ts (not a YAML array)",
         "Mandates external templateUrl for components over 10 lines",
-        "Zero 'any' types present in example code blocks"
+        "Zero 'any' types present in compliant example code blocks"
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Add a zero-console-log constraint to our existing TypeScript coding rule instead of creating a new file.",
+      "expected_output": "Discovers existing rules across frameworks/, infra/, shared/, domains/, tools/, plugins/, and AGENTS.md/GEMINI.md, marks action as UPDATE, and merges cleanly.",
+      "assertions": [
+        "Searches existing rules before proposing a new file",
+        "Marks action as UPDATE and preserves unrelated existing constraints"
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "Create a security rule for our backend.",
+      "expected_output": "Uses Flipped Interaction to ask 1-3 clarifying questions (framework, threat scope, target trigger) before generating files.",
+      "assertions": [
+        "Does not scaffold files immediately on ambiguous prompt",
+        "Asks 1-3 targeted clarifying questions in a bulleted list"
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "When should I use AGENTS.md vs .agents/rules/release-checklist.md with trigger: manual?",
+      "expected_output": "Explains AGENTS.md requires no frontmatter (always_on, optional description/summary fallback, fails open) and warns that trigger: manual @ mentions are not supported in Antigravity CLI.",
+      "assertions": [
+        "Notes AGENTS.md/GEMINI.md need no frontmatter and fail open",
+        "States that Antigravity CLI does not support @ rule mentions for trigger: manual"
+      ],
+      "files": []
+    },
+    {
+      "id": 6,
+      "prompt": "Reuse ../docs/api-standards.md inside a rule and organize nested rules under .agents/rules/frontend/react.md.",
+      "expected_output": "Uses @[label](path) for inline inclusion (noting frontmatter stripping and 24 KB expanded check) vs @filename for path reference, and provides .agents/rules.json include_only entry for nested rules.",
+      "assertions": [
+        "Distinguishes @[label](path) inline include from @filename path reference",
+        "Notes flat one-level scanning in rules/ and provides rules.json include_only entry"
+      ],
+      "files": []
+    },
+    {
+      "id": 7,
+      "prompt": "Validate our new rule strictly including inline includes and confirm exit code 0.",
+      "expected_output": "Runs validate_rule.py --strict and resolves errors and warnings until exit 0.",
+      "assertions": [
+        "Invokes validate_rule.py with --strict flag",
+        "Reports actual exit code and findings without fabrication"
       ],
       "files": []
     }

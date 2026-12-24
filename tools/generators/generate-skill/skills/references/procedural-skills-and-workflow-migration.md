@@ -42,7 +42,7 @@ skills/<procedural-skill-name>/
 │   └── rollback-runbook.md
 ├── assets/                           # Optional: Configuration templates, manifests
 │   └── deployment-manifest.yaml
-└── evals/                            # Required: Verification test cases
+└── evals/                            # Toolkit-required (platform-optional): Verification test cases
     └── evals.json                    # Evals validating successful step execution
 ```
 
@@ -87,7 +87,9 @@ Antigravity supports slash-command invocation for both legacy workflows and Agen
 - **Legacy Workflow Trigger**: `/deploy-angular-spa-cloudflare`
 - **Modern Procedural Skill Trigger**: `/deploy-angular-spa-cloudflare`
 
-Antigravity automatically indexes all skills located in `.agents/skills/<name>/` and makes them available in the IDE slash command autocomplete menu. Furthermore, if both a workflow and a skill exist with the identical name, **the Skill takes precedence**.
+Antigravity automatically indexes all skills located in `.agents/skills/<name>/` and makes them available in the IDE/CLI slash command autocomplete menu (unless `disable-slash-command: true` is set in frontmatter). In Antigravity CLI, run `/skills reload` after adding or editing skills. Furthermore, if both a workflow and a skill exist with the identical name, **the Skill takes precedence**.
+
+> **Workspace Trust Note**: Markdown skills and rules load in Restricted Mode without trusting the folder; executable Python workflows, JSON hooks, MCP servers, and workspace custom agents stay blocked in the Antigravity App until every folder in the project is trusted.
 
 ---
 
@@ -95,11 +97,14 @@ Antigravity automatically indexes all skills located in `.agents/skills/<name>/`
 
 When converting an existing `.agents/workflows/<name>.md` into a modular skill:
 
-1. **Directory Creation**: `mkdir -p .agents/skills/<name>/`
-2. **Move File**: Move `<name>.md` to `.agents/skills/<name>/SKILL.md`
+- **In a consumer workspace**: create `.agents/skills/<name>/SKILL.md` directly.
+- **In `ai-agent-toolkit` source**: create `<category>/<topic>/skills/SKILL.md` (no extra `<name>/` nesting inside `skills/`) and deploy via `./bin/context.sh -w <category>/<topic> --target <project>`.
+
+1. **Directory Creation**: `mkdir -p .agents/skills/<name>/` (or `<category>/<topic>/skills/` in toolkit source).
+2. **Move File**: Move `<name>.md` to `SKILL.md`.
 3. **Frontmatter Standardize**:
-   - Set `name: <name>` (kebab-case, matches directory).
-   - Set `description: [Imperative third-person statement describing process and trigger: 'Triggered by /<name>']`.
+   - Set `name: <name>` (kebab-case, matches folder name).
+   - Set `description: "Imperative third-person statement describing process and trigger. Triggered by /<name>. Don't use for <unrelated task>."` (always quote so brackets or colons are valid YAML strings).
 4. **Extract Scripts**: Move inline shell blocks or complex validation commands into `scripts/<helper>.sh|py`.
-5. **Add Evals**: Create `evals/evals.json` with 2 realistic test prompts and assertions verifying successful execution.
+5. **Add Evals**: Create `evals/evals.json` with 2–3 realistic test prompts and assertions verifying successful execution (toolkit requirement; optional on platform).
 6. **Archive Workflow**: Delete or archive the old `.md` file to prevent duplicate indexing.

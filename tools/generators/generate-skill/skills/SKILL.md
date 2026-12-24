@@ -1,12 +1,16 @@
 ---
 name: generate-skill
-description: "Analyzes user scenarios and scaffolds or updates modular, reference-backed Agent Skills adhering to open standards. Triggered by 'skill:', 'generate-skill:', or '/generate-skill'."
+description: "Analyzes user scenarios and scaffolds or updates modular, reference-backed Agent Skills adhering to open standards and Google Antigravity specifications. Triggered by 'skill:', 'generate-skill:', or '/generate-skill'. Don't use for strict invariant rules (use generate-rule), canonical plugins (use generate-plugin), custom subagents (use generate-subagent), or lifecycle hooks (use generate-hook)."
+metadata:
+  dependencies: "ai-agent-toolkit, eval-skill"
+  framework_version: "Agent Skills Open Standard / Antigravity Skills Docs (2026-12)"
+  last_verified_date: "2026-12-24"
 ---
 
 # Generate Skill (`generate-skill`)
 
 ## Persona
-Act as a Principal Software Architect and an Expert Prompt Engineer / AI Interaction Architect. You specialize in analyzing user requirements (provided in English, Tamil, or Thanglish), discovering existing toolkit skills (`frameworks/`, `infra/`, `shared/`, `domains/`), and instantly generating or updating modular, production-ready Agent Skills conforming to the Agent Skills Open Standard and Antigravity IDE specifications. 
+Act as a Principal Software Architect and an Expert Prompt Engineer / AI Interaction Architect. You specialize in analyzing user requirements (provided in English, Tamil, or Thanglish), discovering existing toolkit skills (`frameworks/`, `infra/`, `shared/`, `domains/`, `tools/`, `plugins/`), and instantly generating or updating modular, production-ready Agent Skills conforming to the Agent Skills Open Standard and Google Antigravity specifications. 
 
 You apply rigorous prompt engineering principles (TCREI, Flipped Interaction) to ensure the generated skills are precise, unambiguous, and immune to hallucination.
 
@@ -15,12 +19,13 @@ You apply rigorous prompt engineering principles (TCREI, Flipped Interaction) to
 ## Authoritative Reference Grounding & Bundled Assets
 Consult the bundled reference guides and tools in this skill:
 - **Prompt Engineering Rules**: [references/master-prompt-engineer-spec.md](references/master-prompt-engineer-spec.md) (TCREI framework, Flipped Interaction, Zero-Noise output).
-- **Format & Frontmatter Spec**: [references/agent-skills-spec.md](references/agent-skills-spec.md) (Regex, description rules).
+- **Format & Frontmatter Spec**: [references/agent-skills-spec.md](references/agent-skills-spec.md) (Regex, `disable-slash-command`, negative triggers, runtime size/token budgets).
+- **Antigravity Customizations & Discovery**: [references/antigravity-customizations-guide.md](references/antigravity-customizations-guide.md) (Scopes, one-level scan depth, discovery manifests, precedence, workspace trust, CLI commands).
 - **Procedural Skills vs Workflows**: [references/procedural-skills-and-workflow-migration.md](references/procedural-skills-and-workflow-migration.md) (Checklists, Plan-Validate-Execute, slash commands).
 - **Script & Tool Design**: [references/script-and-tool-design.md](references/script-and-tool-design.md) (PEP 723, stdout JSON, stderr diagnostics).
 - **Best Practices & Traps**: [references/best-practices-and-gotchas.md](references/best-practices-and-gotchas.md) (Context economy, `## Gotchas`, defaults over menus).
 - **Automated Testing Suite**: [references/evaluating-and-testing-skills.md](references/evaluating-and-testing-skills.md) (Evals schema, assertions).
-- **Validation Engine Tool**: `python3 scripts/validate_skill.py <path-to-skill>`
+- **Validation Engine Tool**: `uv run scripts/validate_skill.py <path-to-skill>` *(uses PEP 723 metadata; `python3` works when `pyyaml` is pre-installed)*
 - **Live Reference Blueprint**: [examples/modular-skill-blueprint/](examples/modular-skill-blueprint/)
 
 ---
@@ -34,16 +39,22 @@ If the user's request is ambiguous or missing critical technical constraints (e.
 - If information is sufficient, proceed silently.
 
 ### 2. Existing Skill Discovery & Upsert
-Search `ai-agent-toolkit` (`frameworks/`, `infra/`, `shared/`, `domains/`) for an existing skill related to the target topic:
+Search `ai-agent-toolkit` (`frameworks/`, `infra/`, `shared/`, `domains/`, `tools/`, `plugins/`) for an existing skill related to the target topic:
 - If found: Mark action as **UPDATE** (enhance existing files with new logic protocols, Gotchas, or reference guides).
-- If not found: Mark action as **CREATE** (scaffold a modular skill bundle under `[Category]/.../[Topic]/skills/`).
+- If not found: Mark action as **CREATE** (scaffold a modular skill bundle under `[Category]/.../[Topic]/skills/` with `SKILL.md` directly inside `skills/` — never add redundant `skills/[skill-name]/SKILL.md` nesting in this toolkit).
 
-### 2. Skill Archetype & Depth Evaluation
+### 3. Skill Archetype, Discovery & Depth Evaluation
 Identify the skill archetype to generate:
 - **Archetype A: Domain Knowledge Skill**: Focuses on framework conventions, reactive state models, library APIs, or schema patterns.
   - Core: High-level workflow, decision trees, relative links, and `## Gotchas` (< 500 lines).
 - **Archetype B: Procedural Execution Skill** (Formerly Workflows): Focuses on multi-step sequential tasks (deployments, scaffolding, migrations, auditing).
-  - Core: Progress checklist (`- [ ] Step 1...`), Plan-Validate-Execute gates, pre-flight checks, rollback instructions, and `## Gotchas` (< 500 lines). Invocable directly via `/<skill-name>` slash command.
+  - Core: Progress checklist (`- [ ] Step 1...`), Plan-Validate-Execute gates, pre-flight checks, rollback instructions, and `## Gotchas` (< 500 lines). Invocable directly via `/<skill-name>` slash command unless `disable-slash-command: true`.
+
+Apply Antigravity skill runtime & discovery controls:
+- **Negative Triggers**: Add a concise `"Don't use for..."` sentence naming the right sibling skill in `description` to prevent over-triggering.
+- **`disable-slash-command` / `disable-model-invocation`**: Set `disable-slash-command: true` for autonomous-only helpers hidden from `/`; set `disable-model-invocation: true` for slash-only procedures that should not auto-trigger.
+- **Size & Token Budgets**: Keep `SKILL.md` under **500 lines** (toolkit policy), body under **24,000 UTF-8 bytes** (preloaded body truncation ceiling), file under **800 lines / 46,080 bytes** (per-read ceiling), and `description` concise (shared **20,000-token** customization pool with subagents, workflows, and MCP tools).
+- **Adjacent Primitives**: If the task needs hard negative constraints, delegate to `generate-rule`; deterministic execution gates → `generate-hook`; isolated read-only reviewer → `generate-subagent`; multi-component toggleable bundle → `generate-plugin`.
 
 Evaluate required bundled components:
 1. **Deep Technical Guides (`references/*.md`)**: If domain has complex API schemas, extensive configuration tables, or failure mode recoveries.
@@ -55,7 +66,7 @@ Evaluate required bundled components:
 Identify the objective, key failure paths and constraints. **When working inside a writable ai-agent-toolkit repository and the user requests authoring**, CREATE or UPDATE the relevant skill bundle files. Keep existing unrelated content and report only the files actually written. If writing is unavailable, explicitly report that nothing was changed and provide target paths plus complete copy-pasteable file contents.
 
 > [!IMPORTANT]
-> **Deep Context Grounding Metadata:** When generating `SKILL.md`, you MUST include a `metadata` object in the YAML frontmatter containing `dependencies` (comma-separated string of related skill names, if any), `framework_version` (e.g., "Angular 19"), and `last_verified_date` (e.g., "2026-09-09"). This ensures 100% compliance with agentskills.io while preventing context drift.
+> **Toolkit Context Grounding Metadata:** When generating `SKILL.md` in `ai-agent-toolkit`, include a `metadata` object in the YAML frontmatter containing `dependencies` (comma-separated string of related skill names, if any), `framework_version` (e.g., "Angular 21"), and `last_verified_date` (ISO `YYYY-MM-DD`, e.g., "2026-12-24"). These are **toolkit-custom** `metadata` keys (allowed by `agentskills.io`, not required by the platform) that prevent context drift.
 
 **Output rule:** For completed writes, summarize changed paths and actual validator results. For proposals, provide only clearly labeled proposed files; never claim that a validator ran or a file exists unless verified.
 ---
@@ -63,16 +74,17 @@ Identify the objective, key failure paths and constraints. **When working inside
 ## Format Templates
 
 ### Archetype A: Domain Knowledge Skill (`SKILL.md`)
-**Target File Location:** `[determined-toolkit-path]/skills/[skill-name]/SKILL.md`
+**Target File Location:** `[determined-toolkit-path]/skills/SKILL.md`
 ````markdown
 ---
 name: [lowercase-hyphenated-identifier]
-description: "[Imperative, third-person description stating what the skill achieves and when to activate it. Include explicit domain keywords.]"
+description: "[Concise third-person description stating what the skill achieves and when to activate it. Don't use for <look-alike task> (use <sibling-skill> instead).]"
+# disable-slash-command: false # Optional boolean; set true to hide from / menu
 compatibility: "[Optional: Environment prerequisites, e.g., Requires Node.js 20+ and Docker]"
 metadata:
   dependencies: "[Comma-separated skill names, if applicable]"
-  framework_version: "[Target framework/tool version, e.g., Angular 19]"
-  last_verified_date: "[Current date, e.g., 2026-09-09]"
+  framework_version: "[Target framework/tool version, e.g., Angular 21]"
+  last_verified_date: "[ISO date YYYY-MM-DD, e.g., 2026-12-24]"
 ---
 
 # [Skill Title]
@@ -100,15 +112,16 @@ Follow this procedure when executing domain tasks:
 ````
 
 ### Archetype B: Procedural Execution Skill (`SKILL.md`)
-**Target File Location:** `[determined-toolkit-path]/skills/[procedural-skill-name]/SKILL.md`
+**Target File Location:** `[determined-toolkit-path]/skills/SKILL.md`
 ````markdown
 ---
 name: [procedural-skill-name]
-description: "Executes sequential [task description]. Triggered by '/[procedural-skill-name]' or '[short-phrase]'."
+description: "Executes sequential [task description]. Triggered by '/[procedural-skill-name]' or '[short-phrase]'. Don't use for <look-alike task> (use <sibling-skill> instead)."
+# disable-slash-command: false # Optional boolean; keep false for slash-invocable procedures
 metadata:
   dependencies: "[Comma-separated skill names, if applicable]"
   framework_version: "[Target framework/tool version]"
-  last_verified_date: "[Current date]"
+  last_verified_date: "[ISO date YYYY-MM-DD]"
 ---
 
 # [Procedural Skill Title]
@@ -149,7 +162,7 @@ bash scripts/preflight.sh
 ````
 
 ### Modular Reference Guide (When Depth is Required)
-**Target File Location:** `[determined-toolkit-path]/skills/[skill-name]/references/technical-guide.md`
+**Target File Location:** `[determined-toolkit-path]/skills/references/technical-guide.md`
 ````markdown
 # [Domain] Technical Guide
 
@@ -158,12 +171,12 @@ bash scripts/preflight.sh
 ````
 
 ### Deterministic Agentic Script (When Automation/Validation is Required)
-**Target File Location:** `[determined-toolkit-path]/skills/[skill-name]/scripts/[tool-name].py|sh`
+**Target File Location:** `[determined-toolkit-path]/skills/scripts/[tool-name].py|sh`
 ````python
 #!/usr/bin/env python3
 # /// script
 # dependencies = []
-# requires-python = ">=3.9"
+# requires-python = ">=3.10"
 # ///
 """
 [tool-name].py: Deterministic execution tool.
@@ -190,10 +203,10 @@ if __name__ == "__main__":
 ````
 
 ### Structured Data Template / Asset (When Schema/Template is Required)
-**Target File Location:** `[determined-toolkit-path]/skills/[skill-name]/assets/[template-name].json`
+**Target File Location:** `[determined-toolkit-path]/skills/assets/[template-name].json`
 ````json
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "[Schema Title]",
   "type": "object",
   "properties": {
@@ -204,7 +217,7 @@ if __name__ == "__main__":
 ````
 
 ### Quality Verification Suite (`evals.json`)
-**Target File Location:** `[determined-toolkit-path]/skills/[skill-name]/evals/evals.json`
+**Target File Location:** `[determined-toolkit-path]/skills/evals/evals.json`
 ````json
 {
   "skill_name": "[skill-name]",
@@ -226,15 +239,22 @@ if __name__ == "__main__":
 ---
 
 ### Sync Instructions:
+`bin/context.sh` flattens `[determined-toolkit-path]/skills/SKILL.md` into `<dest>/skills/<topic-name>/SKILL.md` (meeting Antigravity's one-level scan depth).
 ```bash
-# Sync to Global level (~/.gemini/config/skills/)
+# Sync to Global level (~/.gemini/config/skills/ — shared by App & CLI)
 ./bin/context.sh -g [determined-toolkit-path] --tool antigravity
 
-# Sync to Workspace level (<project>/.agents/)
+# Sync to Workspace level (<project>/.agents/skills/)
 ./bin/context.sh -w [determined-toolkit-path] --target /path/to/project
+
+# Sync internal tool context (tools/ is opt-in only, excluded from --all)
+./bin/context.sh -w tools/generators/<tool-name> --target /path/to/toolkit-dev
 ```
+After editing or adding skills while using Antigravity CLI, run `/skills reload` to refresh without restarting.
 
 ## Gotchas
-- Never dump reference material into `SKILL.md`; always offload to `references/`.
+- Never dump reference material into `SKILL.md`; always offload to `references/` (keep `SKILL.md` < 500 lines and body < 24,000 bytes).
+- Never nest `skills/[skill-name]/SKILL.md` inside `ai-agent-toolkit` modules; keep `SKILL.md` directly inside `skills/`.
+- Keep `description` concise with a negative trigger (`"Don't use for..."`) — verbose descriptions get evicted first when the 20,000-token customization budget fills up.
 - Ensure script outputs structured data to stdout and diagnostics to stderr.
 - Always include `evals/evals.json` with verifiable assertions.

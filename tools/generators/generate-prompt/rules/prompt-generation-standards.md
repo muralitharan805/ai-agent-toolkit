@@ -1,6 +1,8 @@
 ---
 description: "Enforces production-grade prompt generation standards, pattern selection rules, XML structural tagging, and zero-conversational-noise output rules."
 trigger: model_decision
+framework_version: "Prompt Architect Spec (2026-12)"
+last_verified_date: "2026-12-24"
 ---
 
 # Enterprise Prompt Generation Standards

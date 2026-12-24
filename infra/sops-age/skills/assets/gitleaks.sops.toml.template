@@ -1,0 +1,23 @@
+# Companion GitLeaks config for repositories using sops + age.
+# Pair with `shared/code-quality-and-devex` Husky pre-commit hook:
+#   gitleaks git --staged --redact   (or `gitleaks protect --staged --redact` on older v8)
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "age-secret-key"
+description = "Block raw age private keys from ever entering Git history"
+regex = '''AGE-SECRET-KEY-1[0-9A-Z]{58}'''
+tags = ["secret", "age", "sops", "private-key"]
+
+[[allowlists]]
+description = "Allow sops AES256-GCM ciphertext tokens inside tracked encrypted files ONLY (never disables age-secret-key or plaintext detection)"
+condition = "AND"
+paths = [
+  '''^secrets/.*\.enc\.env$''',
+  '''^secrets/.*\.enc\.(ya?ml|json)$''',
+]
+regexes = [
+  '''ENC\[AES256_GCM,data:[^\]]+\]''',
+]

@@ -5,12 +5,12 @@
       "id": 1,
       "name": "Mandatory 6-File Compose Topology Scaffolding",
       "prompt": "Scaffold a multi-environment Docker Compose architecture supporting local development hot-reloading, standalone production, shared infrastructure, and zero-VPS remote image deployment.",
-      "expected_output": "Creates all 6 modular compose files (base, override, prod, shared, existing-infra, repo) adhering to separation of concerns.",
+      "expected_output": "Creates all 6 modular compose files (base, override, prod, shared, existing-infra, repo) with explicit -f docker-compose.yml ordering and separation of concerns.",
       "assertions": [
-        "Defines base docker-compose.yml with application container and internal bridge network",
-        "Generates docker-compose.override.yml with development volume bind mounts",
-        "Configures docker-compose.existing-infra.yml attaching to external database networks",
-        "Provides docker-compose.repo.yml for pulling pre-built registry images without compilation"
+        "Defines base docker-compose.yml with application container and internal bridge network (no DB depends_on in base)",
+        "Generates docker-compose.override.yml with development volume bind mounts and isolated dependency volume",
+        "Configures docker-compose.existing-infra.yml attaching to external database networks without creating a DB container",
+        "Provides docker-compose.repo.yml with build: !reset null for pulling pre-built registry images"
       ],
       "files": []
     },
@@ -18,25 +18,51 @@
       "id": 2,
       "name": "Dynamic Port Mapping & Zero-Hardcoded Secrets",
       "prompt": "Configure service port mappings and database credentials across Docker Compose files while eliminating hardcoded passwords and static ports.",
-      "expected_output": "Interpolates host ports dynamically using ${HOST_PORT:-${PORT:-3000}} and binds secrets exclusively via environment variables.",
+      "expected_output": "Interpolates host ports dynamically on loopback by default (${BIND_HOST:-127.0.0.1}:${HOST_PORT:-${PORT:-3000}}:${PORT:-3000}) and binds secrets exclusively via env variables or sops-age /run/secrets mounts.",
       "assertions": [
-        "Maps ports dynamically using ${HOST_PORT:-${PORT:-3000}}:${PORT:-3000}",
-        "Interpolates database passwords and JWT secrets from environment variables",
-        "Avoids plain-text credentials in version-controlled compose files",
-        "Provides sensible fallback values for non-sensitive configuration parameters"
+        "Maps ports dynamically using variable interpolation defaulting to loopback",
+        "Interpolates database passwords and required variables from environment without plaintext defaults",
+        "Keeps standalone PostgreSQL port 5432 unpublished from the host network",
+        "Provides sensible fallback values only for non-sensitive parameters"
       ],
       "files": []
     },
     {
       "id": 3,
       "name": "Condition-Based Healthcheck Dependency Sequencing",
-      "prompt": "Configure dependent application containers to wait for PostgreSQL and Redis to become fully operational before starting execution.",
-      "expected_output": "Defines healthchecks for stateful services and configures depends_on with condition: service_healthy.",
+      "prompt": "Configure dependent application containers to wait for PostgreSQL and optional Redis to become fully operational before starting execution in standalone mode.",
+      "expected_output": "Defines healthchecks for stateful services in docker-compose.shared.yml and configures depends_on with condition: service_healthy exclusively inside the shared overlay.",
       "assertions": [
         "Implements pg_isready healthcheck for PostgreSQL service",
-        "Implements redis-cli ping healthcheck for Redis service",
-        "Configures depends_on using condition: service_healthy on application service",
+        "Uses REDISCLI_AUTH with redis-cli ping under optional cache profile",
+        "Configures depends_on using condition: service_healthy inside docker-compose.shared.yml (not base file)",
         "Specifies interval, timeout, retries, and start_period health parameters"
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "Multi-Stack Node, Python, and Java Runtime Adaptation",
+      "prompt": "Generate the modular Docker Compose setup and README for a Python FastAPI service and a Java Spring Boot service connecting to an existing pgvector_network on a VPS.",
+      "expected_output": "Adapts dev commands, isolated dependency/cache volumes, ports, debug ports, memory sizing, and runtime healthcheck probes (no blind wget assumption in python:slim images) for each stack while keeping the same 6-file explicit -f structure.",
+      "assertions": [
+        "Selects stack-appropriate dev command, port, debug port, and isolated cache/venv volume",
+        "Uses a healthcheck probe binary actually present in the target runtime image",
+        "Documents Mode A, B, C, and D with explicit -f docker-compose.yml first in every command",
+        "Generates an ops-ready README covering CI/CD secrets and build/push steps"
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "name": "Safe VPS Production Deploy, Mode Switching & Immutable Tagging",
+      "prompt": "Document production VPS deployment and switching between standalone and existing-infra modes for an app with persistent uploads.",
+      "expected_output": "Uses explicit -f flags with --no-deps --no-build --pull always --wait --wait-timeout 180, prefers immutable Git SHA tags or digests over mutable :latest, warns against down -v when switching modes, and checks active uploads volume/bind mount before replacement.",
+      "assertions": [
+        "Deploys VPS Mode C with --no-deps --no-build --pull always --wait and zero override file",
+        "Recommends immutable Git SHA tags or digests instead of relying on mutable :latest",
+        "Instructs stopping prior mode with exact -f list and down without -v (never down -v or volume prune)",
+        "Uses optional prod-volumes overlay with read-only mount preflight check for stateful uploads"
       ],
       "files": []
     }

@@ -1,4 +1,4 @@
-let state = {catalog: [], projects: []}, selected, previewToken;
+let state = {catalog: [], plugins: [], rulesCatalog: [], projects: []}, selected, previewToken;
 let folder;
 let revision = 0;
 let inventoryRevision = 0;
@@ -92,12 +92,105 @@ function projects() {
   if (!state.projects.length) { const option = el('option', 'Choose a target directory first'); $('target').append(option); }
   selectWorkspaceAgent();
 }
+function categoryPrefixes(bundleId) {
+  const parts = bundleId.split('/');
+  const prefixes = [];
+  for (let i = 2; i < parts.length; i++) {
+    prefixes.push(parts.slice(0, i).join('/'));
+  }
+  return prefixes;
+}
+function renderCategories() {
+  const select = $('category');
+  const current = select.value;
+  const groups = new Map();
+  for (const item of state.catalog) {
+    if (!groups.has(item.category)) groups.set(item.category, {count: 0, subcategories: new Map()});
+    const group = groups.get(item.category);
+    group.count++;
+    for (const prefix of categoryPrefixes(item.id)) {
+      group.subcategories.set(prefix, (group.subcategories.get(prefix) ?? 0) + 1);
+    }
+  }
+  const allOption = el('option', `All categories (${state.catalog.length})`);
+  allOption.value = '';
+  const nodes = [allOption];
+  for (const [category, group] of groups) {
+    if (!group.subcategories.size) {
+      const option = el('option', `${category} (${group.count})`);
+      option.value = category;
+      nodes.push(option);
+      continue;
+    }
+    const optgroup = document.createElement('optgroup');
+    optgroup.label = category;
+    const groupAll = el('option', `All ${category} (${group.count})`);
+    groupAll.value = category;
+    optgroup.append(groupAll);
+    for (const sub of [...group.subcategories.keys()].sort()) {
+      const option = el('option', `${sub} (${group.subcategories.get(sub)})`);
+      option.value = sub;
+      optgroup.append(option);
+    }
+    nodes.push(optgroup);
+  }
+  select.replaceChildren(...nodes);
+  if ([...select.options].some(option => option.value === current)) select.value = current;
+}
+function bundleFooter(bundle) {
+  const ruleText = bundle.rules ? `${bundle.rules} rule${bundle.rules > 1 ? 's' : ''}` : '';
+  if (bundle.hasSkill === false) return `${ruleText} · Rule bundle`;
+  return `${ruleText ? `${ruleText} · ` : ''}Skill bundle`;
+}
+const pbSkillsSelected = new Set();
+const pbRulesSelected = new Set();
+let pbPreviewValid = false;
+
+function pluginFooter(plugin) {
+  const parts = [`${plugin.skills.length} skill${plugin.skills.length === 1 ? '' : 's'}`];
+  if (plugin.rules) parts.push(`${plugin.rules} rule${plugin.rules === 1 ? '' : 's'}`);
+  if (plugin.hasHooks) parts.push('Hook');
+  if (plugin.agents?.length) parts.push(`${plugin.agents.length} subagent${plugin.agents.length === 1 ? '' : 's'}`);
+  if (plugin.hasMcp) parts.push('MCP');
+  if (plugin.budget) parts.push(`${plugin.budget.budget_pct}% budget`);
+  return plugin.valid ? parts.join(' · ') : `Invalid · ${parts.join(' · ')}`;
+}
+
+function renderPlugins() {
+  const query = $('search').value.toLowerCase();
+  const category = $('category').value;
+  const container = $('plugin-catalog');
+  if (category && category !== 'plugins') {
+    container.replaceChildren();
+    $('plugin-results').textContent = 'Filtered out';
+    return;
+  }
+  const items = (state.plugins ?? []).filter(p =>
+    `${p.name} ${p.displayName} ${p.description} ${p.id} ${(p.skills ?? []).join(' ')}`.toLowerCase().includes(query)
+  );
+  $('plugin-results').textContent = `${items.length} plugin${items.length === 1 ? '' : 's'}`;
+  container.replaceChildren();
+  for (const plugin of items) {
+    const card = el('button', '', plugin.valid ? 'card plugin-card' : 'card plugin-card invalid-plugin');
+    card.append(
+      el('span', `PLUGIN · v${plugin.version}`, 'eyebrow'),
+      el('h3', plugin.displayName || plugin.name.replaceAll('-', ' ')),
+      el('p', plugin.description || 'Canonical selector-based plugin bundle.'),
+      el('div', pluginFooter(plugin), 'card-footer'),
+    );
+    card.onclick = () => open(plugin);
+    container.append(card);
+  }
+}
+
 function render() {
+  renderPlugins();
   const query = $('search').value.toLowerCase(), category = $('category').value;
-  const items = state.catalog.filter(c => (!category || c.category === category) && `${c.name} ${c.description} ${c.id}`.toLowerCase().includes(query));
-  $('count').textContent = state.catalog.length; $('results').textContent = `${items.length} bundles`; $('catalog').replaceChildren(); $('empty').hidden = !!items.length;
+  const items = state.catalog.filter(c => (!category || c.category === category || c.id.startsWith(category + '/')) && `${c.name} ${c.description} ${c.id}`.toLowerCase().includes(query));
+  $('count').textContent = state.catalog.length + (state.plugins?.length ?? 0); $('results').textContent = `${items.length} bundles`; $('catalog').replaceChildren(); $('empty').hidden = !!(items.length || (category === 'plugins' && (state.plugins?.length ?? 0)));
   for (const c of items) {
-    const card = el('button', '', 'card'); card.append(el('span', c.category.toUpperCase(), 'eyebrow'), el('h3', c.name.replaceAll('-', ' ')), el('p', c.description), el('div', `${c.rules ? `${c.rules} rule${c.rules > 1 ? 's' : ''} · ` : ''}Skill bundle`, 'card-footer')); card.onclick = () => open(c); $('catalog').append(card);
+    const eyebrow = (c.subcategory || c.category).replaceAll('/', ' / ').toUpperCase();
+    const card = el('button', '', 'card'); card.append(el('span', eyebrow, 'eyebrow'), el('h3', c.name.replaceAll('-', ' ')), el('p', c.description), el('div', bundleFooter(c), 'card-footer')); card.onclick = () => open(c); $('catalog').append(card);
   }
 }
 function invalidate() {
@@ -128,17 +221,18 @@ function syncOptions() {
   $('all-global-hint').hidden = !allInstalled;
   $('global-modules').hidden = allInstalled;
   const ids = allInstalled ? [] : bundle.value === 'default' ? layout.defaults : [selected.id];
-  const names = ids.map(id => state.catalog.find(item => item.id === id)?.name ?? id);
+  const names = ids.map(id => state.catalog.find(item => item.id === id)?.name ?? (state.plugins ?? []).find(item => item.id === id)?.name ?? id);
   $('global-modules').replaceChildren(...names.map(name => el('li', name.replaceAll('-', ' '))));
   $('global-paths').replaceChildren(...layout.destinations.map(path => el('li', path)));
 }
 function open(c) {
   selected = c;
   $('back-to-installed').hidden = true;
-  $('detail-title').textContent = c?.name ?? 'Global sync';
+  $('edit-plugin').hidden = !c?.isPlugin;
+  $('detail-title').textContent = c?.displayName ?? c?.name ?? 'Global sync';
   $('detail-description').textContent = c?.description ?? 'Manage toolkit context installed globally for an agent.';
   $('detail-path').textContent = c?.id ?? '';
-  $('zip-downloads').hidden = !c;
+  $('zip-downloads').hidden = !c || c.hasSkill === false || !!c.isPlugin;
   $('zip-status').hidden = true;
   $('content').textContent = c?.content ?? '';
   $('detail-tabs').hidden = !c;
@@ -427,10 +521,203 @@ $('sync').onclick = () => busy($('sync'), async () => {
   $('diffs').replaceChildren();
   $('sync').hidden = true;
 });
+function invalidatePluginPreview() {
+  pbPreviewValid = false;
+  $('pb-save-btn').disabled = true;
+  $('pb-preview-result').hidden = true;
+  $('pb-error').hidden = true;
+}
+
+function renderPluginChecklist(containerId, items, selectedSet, query, countId, labelFn) {
+  const container = $(containerId);
+  const needle = query.trim().toLowerCase();
+  const filtered = items.filter(item =>
+    `${item.name ?? ''} ${item.id} ${item.description ?? ''} ${item.bundle ?? ''}`.toLowerCase().includes(needle)
+  );
+  container.replaceChildren();
+  for (const item of filtered) {
+    const label = el('label', '', 'pb-check-item');
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.checked = selectedSet.has(item.id);
+    checkbox.onchange = () => {
+      if (checkbox.checked) selectedSet.add(item.id);
+      else selectedSet.delete(item.id);
+      $(countId).textContent = `${selectedSet.size} selected`;
+      invalidatePluginPreview();
+    };
+    const meta = el('span', '');
+    meta.append(el('strong', labelFn(item)), el('small', item.id));
+    label.append(checkbox, meta);
+    container.append(label);
+  }
+  if (!filtered.length) container.append(el('p', 'No matches.', 'hint'));
+  $(countId).textContent = `${selectedSet.size} selected`;
+}
+
+function renderPluginBuilderLists() {
+  const skillItems = state.catalog.filter(item => item.hasSkill !== false);
+  renderPluginChecklist('pb-skills-list', skillItems, pbSkillsSelected, $('pb-skill-search').value, 'pb-skill-count', item => item.name);
+  renderPluginChecklist('pb-rules-list', state.rulesCatalog ?? [], pbRulesSelected, $('pb-rule-search').value, 'pb-rule-count', item => `${item.name} (${item.bytes} B)`);
+}
+
+function pluginPayloadFromForm() {
+  return {
+    name: $('pb-name').value.trim(),
+    displayName: $('pb-display-name').value.trim(),
+    version: $('pb-version').value.trim(),
+    description: $('pb-description').value.trim(),
+    keywords: $('pb-keywords').value.trim(),
+    skills: [...pbSkillsSelected],
+    rules: [...pbRulesSelected],
+    overwrite: $('pb-overwrite').checked,
+  };
+}
+
+function renderBudgetPreview(preview) {
+  const budget = preview.budget;
+  const pct = Math.min(100, budget.budget_pct);
+  const bar = $('pb-budget-bar');
+  bar.style.width = `${pct}%`;
+  bar.className = budget.valid
+    ? (budget.budget_pct >= 70 ? 'budget-fill warn' : 'budget-fill')
+    : 'budget-fill over';
+  $('pb-budget-text').textContent = `${budget.rule_count} rule${budget.rule_count === 1 ? '' : 's'} · ${budget.total_bytes} B · ~${budget.estimated_tokens} / 20,000 tokens (${budget.budget_pct}%)`;
+  $('pb-budget-note').textContent = 'Official Antigravity limits: 24,000 bytes/file and 20,000 estimated tokens aggregate defaultRulesBudget.';
+  $('pb-manifest-json').textContent = preview.manifestJson;
+  const issues = $('pb-issues');
+  issues.replaceChildren();
+  const messages = [
+    ...preview.errors.map(text => ({text, cls: 'pb-err'})),
+    ...preview.warnings.map(text => ({text, cls: 'pb-warn'})),
+  ];
+  if (preview.exists && !$('pb-overwrite').checked) {
+    messages.unshift({text: `Plugin '${preview.name}' already exists. Check "Overwrite existing plugin" to update it.`, cls: 'pb-warn'});
+  }
+  if (preview.exists) {
+    if (preview.removedSkills?.length) {
+      messages.unshift({text: `Will REMOVE existing skills: ${preview.removedSkills.join(', ')}`, cls: 'pb-err'});
+    }
+    if (preview.removedRules?.length) {
+      messages.unshift({text: `Will REMOVE existing rules: ${preview.removedRules.join(', ')}`, cls: 'pb-err'});
+    }
+    if (preview.addedSkills?.length) {
+      messages.push({text: `Will add skills: ${preview.addedSkills.join(', ')}`, cls: 'pb-add'});
+    }
+    if (preview.addedRules?.length) {
+      messages.push({text: `Will add rules: ${preview.addedRules.join(', ')}`, cls: 'pb-add'});
+    }
+  }
+  for (const msg of messages) issues.append(el('li', msg.text, msg.cls));
+  issues.hidden = !messages.length;
+  pbPreviewValid = preview.valid;
+  $('pb-save-btn').disabled = !preview.valid || (preview.exists && !$('pb-overwrite').checked);
+  $('pb-preview-result').hidden = false;
+}
+
+function openPluginBuilder(existingPlugin = null) {
+  pbSkillsSelected.clear();
+  pbRulesSelected.clear();
+  $('plugin-builder-form').reset();
+  if (existingPlugin) {
+    $('plugin-builder-title').textContent = `Edit plugin: ${existingPlugin.name}`;
+    $('pb-name').value = existingPlugin.name;
+    $('pb-display-name').value = existingPlugin.displayName ?? existingPlugin.name;
+    $('pb-version').value = existingPlugin.version ?? '1.0.0';
+    $('pb-description').value = existingPlugin.description ?? '';
+    $('pb-keywords').value = (existingPlugin.keywords ?? []).join(', ');
+    $('pb-overwrite').checked = true;
+    for (const sel of existingPlugin.skillSelectors ?? []) pbSkillsSelected.add(sel);
+    for (const sel of existingPlugin.ruleSelectors ?? []) pbRulesSelected.add(sel);
+  } else {
+    $('plugin-builder-title').textContent = 'Build a canonical plugin';
+    $('pb-version').value = '1.0.0';
+    $('pb-overwrite').checked = false;
+  }
+  invalidatePluginPreview();
+  renderPluginBuilderLists();
+  if (!$('plugin-builder-dialog').open) $('plugin-builder-dialog').showModal();
+}
+
+$('open-plugin-builder').onclick = () => openPluginBuilder(null);
+$('edit-plugin').onclick = () => {
+  if (!selected?.isPlugin) return;
+  const pluginToEdit = selected;
+  $('detail').close();
+  openPluginBuilder(pluginToEdit);
+};
+$('pb-load-existing').onclick = () => {
+  const targetName = $('pb-name').value.trim();
+  const match = (state.plugins ?? []).find(p => p.name === targetName);
+  if (!match) {
+    $('pb-error').textContent = `No existing plugin named '${targetName || '(empty)'}'.`;
+    $('pb-error').hidden = false;
+    return;
+  }
+  openPluginBuilder(match);
+};
+$('pb-skill-search').oninput = renderPluginBuilderLists;
+$('pb-rule-search').oninput = renderPluginBuilderLists;
+for (const id of ['pb-name', 'pb-display-name', 'pb-version', 'pb-description', 'pb-keywords']) {
+  $(id).oninput = invalidatePluginPreview;
+}
+$('pb-overwrite').onchange = () => {
+  if (!$('pb-preview-result').hidden && pbPreviewValid) {
+    $('pb-save-btn').disabled = false;
+  }
+};
+$('pb-preview-btn').onclick = async () => {
+  const button = $('pb-preview-btn');
+  const label = button.textContent;
+  button.disabled = true;
+  button.textContent = 'Checking…';
+  $('pb-error').hidden = true;
+  try {
+    const preview = await api('plugins/preview', pluginPayloadFromForm());
+    renderBudgetPreview(preview);
+  } catch (error) {
+    pbPreviewValid = false;
+    $('pb-save-btn').disabled = true;
+    $('pb-error').textContent = error.message;
+    $('pb-error').hidden = false;
+  } finally {
+    button.disabled = false;
+    button.textContent = label;
+  }
+};
+$('plugin-builder-form').onsubmit = async event => {
+  event.preventDefault();
+  if (!pbPreviewValid) return;
+  const button = $('pb-save-btn');
+  const label = button.textContent;
+  button.disabled = true;
+  button.textContent = 'Saving…';
+  $('pb-error').hidden = true;
+  try {
+    const result = await api('plugins/create', pluginPayloadFromForm());
+    state.plugins = result.plugins;
+    render();
+    $('plugin-builder-dialog').close();
+    notice(`Plugin '${result.plugin.name}' saved! Ready to emit to Antigravity, Claude Code, or Codex.`);
+    if (result.plugin) {
+      open(result.plugin);
+      tab(true);
+    }
+  } catch (error) {
+    $('pb-error').textContent = error.message;
+    $('pb-error').hidden = false;
+  } finally {
+    button.disabled = false;
+    button.textContent = label;
+  }
+};
+
 function loadContextManager(data) {
   state = data;
+  $('open-plugin-builder').disabled = false;
   $('open-global').disabled = !state.globalSync;
   $('open-installed').disabled = false;
+  renderCategories();
   projects();
   render();
 }

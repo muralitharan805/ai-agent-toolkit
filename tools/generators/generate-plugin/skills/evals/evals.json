@@ -1,0 +1,98 @@
+{
+  "skill_name": "generate-plugin",
+  "evals": [
+    {
+      "id": 1,
+      "name": "Selector-Based Canonical Plugin Without Duplicating SKILL.md",
+      "prompt": "Create a docker-ops plugin bundling compose-architect, dockerfile-builder, container-hardener, and sops-age.",
+      "expected_output": "Creates plugins/docker-ops/plugin.json referencing existing skills and rules via selectors rather than copy-pasting SKILL.md files, and validates cleanly with validate_plugin.py --strict.",
+      "assertions": [
+        "Declares skills[] and rules[] selectors in plugins/docker-ops/plugin.json without duplicating SKILL.md files",
+        "Follows lowercase kebab-case name matching directory name and semver version",
+        "Validates successfully via scripts/validate_plugin.py --strict"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "Antigravity Clean Manifest Compilation",
+      "prompt": "Compile plugins/docker-ops for --tool antigravity.",
+      "expected_output": "Emits .agents/plugins/docker-ops/ with clean plugin.json (selector keys stripped), skills/<name>/SKILL.md, named frontmatter-preserved rules/<rule>.md (globs normalized to comma-separated strings), optional mcp_config.json, and hooks.json at plugin root.",
+      "assertions": [
+        "Strips internal skills/rules/mcp/hooks keys from emitted Antigravity plugin.json",
+        "Emits named rules/<rule>.md preserving YAML frontmatter triggers (and comma-separated globs strings)",
+        "Places mcp_config.json and hooks.json at plugin root"
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "Claude Code Compilation With CLAUDE.md Rule Envelope",
+      "prompt": "Compile plugins/docker-ops for --tool claude.",
+      "expected_output": "Emits .claude/plugins/docker-ops/.claude-plugin/plugin.json, skills/, optional .mcp.json and hooks/hooks.json, and merges plugin rules into CLAUDE.md tagged envelope while preserving user text.",
+      "assertions": [
+        "Places manifest at .claude-plugin/plugin.json and hooks at hooks/hooks.json",
+        "Emits plugin rules inside <!-- AGENT_TOOLKIT_START --> / <!-- AGENT_TOOLKIT_END --> envelope in CLAUDE.md",
+        "Prints claude --plugin-dir activation hint"
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "Codex Compilation With AGENTS.md Rule Envelope",
+      "prompt": "Compile plugins/docker-ops for --tool codex.",
+      "expected_output": "Emits .codex/plugins/docker-ops/.codex-plugin/plugin.json with relative skills/mcpServers paths, keeps .agents/ clean of foreign plugins, and merges plugin rules into AGENTS.md tagged envelope.",
+      "assertions": [
+        "Places manifest at .codex-plugin/plugin.json with relative ./skills/ and optional ./.mcp.json references",
+        "Merges plugin rules into AGENTS.md tagged envelope without destroying user text",
+        "Isolates Codex plugin directory under .codex/plugins/ instead of .agents/plugins/"
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "name": "Security Gate Rejects Secrets and Path Traversal",
+      "prompt": "Validate a plugin containing a plaintext AIza API key in mcp.json or a '..' rule selector.",
+      "expected_output": "Fails validation with exit code 1 reporting the plaintext secret pattern and rejecting parent-directory traversal selectors.",
+      "assertions": [
+        "Rejects plaintext credentials inside mcp.json or hooks.json",
+        "Rejects absolute or '..' path traversal selectors",
+        "Returns non-zero exit code with structured JSON error array"
+      ],
+      "files": []
+    },
+    {
+      "id": 6,
+      "name": "Internal Authoring Plugin Using tools/ Selectors",
+      "prompt": "Bundle generate-agent-suite and its child generators from tools/generators/ into an internal plugin.",
+      "expected_output": "Uses skills[] selectors pointing to tools/generators/* without copying SKILL.md files and confirms bin/context.sh --all excludes plugins/ and tools/.",
+      "assertions": [
+        "References tools/generators/* via canonical skills[] selectors",
+        "States that bin/context.sh --all scans CONSUMER_ROOTS only and will not leak tools/ plugins"
+      ],
+      "files": []
+    },
+    {
+      "id": 7,
+      "name": "Marketplace Presentation & Component Pitfall Checks",
+      "prompt": "Validate a plugin with 4 suggestedPrompts, displayName 'Antigravity Cloud Plugin', missing logo, root-level MCP variables, and ${PLUGIN_ROOT} inside hooks.json.",
+      "expected_output": "Errors on >3 suggestedPrompts and missing logo, and warns on branding prefix/suffix, root-level MCP variables, and ${PLUGIN_ROOT} inside hooks.json.",
+      "assertions": [
+        "Rejects more than 3 suggestedPrompts and missing logo file",
+        "Warns on displayName branding, root MCP variables, and ${PLUGIN_ROOT} in hooks.json"
+      ],
+      "files": []
+    },
+    {
+      "id": 8,
+      "name": "Agent Plugins 1.1.0 Portable Format Distinction",
+      "prompt": "Explain when to use Agent Plugins 1.1.0 portable hooks.json vs native Antigravity hooks.json.",
+      "expected_output": "Documents agent-plugins.org $schema URLs, snake_case portable hooks with UserPromptSubmit (empty stdout = no opinion, {} invalid), and com.google.antigravity/mcp_config.json overlay.",
+      "assertions": [
+        "Distinguishes portable snake_case hooks (empty stdout, no matcher, UserPromptSubmit) from native camelCase hooks",
+        "Documents com.google.antigravity/mcp_config.json overlay rules"
+      ],
+      "files": []
+    }
+  ]
+}

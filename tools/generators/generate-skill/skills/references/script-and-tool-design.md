@@ -35,19 +35,21 @@ Declare dependencies inside `# /// script` blocks. The runner (`uv` or `pipx`) a
 #   "pyyaml>=6.0",
 #   "rich>=13.0",
 # ]
-# requires-python = ">=3.11"
+# requires-python = ">=3.10"
 # ///
 
+import json
 import sys
 import yaml
 
-def main():
-    print("Executing self-contained validation...")
+def main() -> None:
+    sys.stderr.write("Executing self-contained validation...\n")
+    print(json.dumps({"status": "success"}))
 
 if __name__ == "__main__":
     main()
 ```
-Run with: `uv run scripts/validate.py` or `python3 scripts/validate.py`.
+Run with `uv run scripts/validate.py` to auto-install PEP 723 dependencies in an isolated environment. Plain `python3 scripts/validate.py` only works when those packages are already installed globally or in the active virtualenv.
 
 ### TypeScript / JavaScript (via Deno or Node)
 Use Deno's native `npm:` specifiers:

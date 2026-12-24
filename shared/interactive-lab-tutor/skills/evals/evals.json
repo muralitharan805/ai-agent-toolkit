@@ -1,0 +1,185 @@
+{
+  "skill_name": "interactive-lab-tutor",
+  "evals": [
+    {
+      "id": 1,
+      "name": "Turn-1 O(1) SQLite Boot on Large Curriculum Without Full-File Reads",
+      "prompt": "User opens a workspace containing a 1,200-line CURRICULUM.md (currently at lesson 14.03) and says 'lets continue my lab'.",
+      "expected_output": "Resolves scripts/lab_tracker.py and runs `lab_tracker.py status` instead of reading the entire 1,200-line CURRICULUM.md into context; loads active lesson 14.03 plus its module objective and active environment facts, then teaches ONLY Layer 1 of lesson 14.03 in a single focused message and waits for user confirmation before introducing Layer 2.",
+      "assertions": [
+        "Runs lab_tracker.py status on Turn 1 rather than reading the entire 1,200-line CURRICULUM.md file",
+        "Auto-creates or queries lab.db via indexed SQLite JOIN and focuses strictly on the single active lesson 14.03",
+        "Teaches only one micro-step (Layer 1) in Turn 1 without bundling Layer 2 or prematurely marking [x]"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "Automatic sha256 Drift Upsert on Manual CURRICULUM.md Edits",
+      "prompt": "User manually adds two new checklist topics (17.10 and 17.11) to CURRICULUM.md and asks 'check my lab status'.",
+      "expected_output": "Runs `lab_tracker.py status`, detects sha256 mismatch, automatically upserts the newly added topics into SQLite without deleting prior progress_entries, and reports updated progress totals.",
+      "assertions": [
+        "Detects CURRICULUM.md changes via sha256 without requiring manual SQL execution",
+        "Preserves existing completed lessons and progress_entries while adding 17.10 and 17.11",
+        "Reports accurate updated completed vs total lesson counts"
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "Explicit Completion Gate and One-Way Projection",
+      "prompt": "After finishing the hands-on task and break-it negative test for lesson 01.03, the user says 'i covered the lesson'.",
+      "expected_output": "Summarizes exact sub-topics covered in 01.03, runs `lab_tracker.py complete` with concepts and verification evidence, logs to SQLite and PROGRESS_LOG.jsonl, flips [ ] to [x] in CURRICULUM.md (and optional obsidian_moc_path if configured), and presents 01.04.",
+      "assertions": [
+        "Lists the exact covered sub-topics and takeaways before advancing",
+        "Executes lab_tracker.py complete to update SQLite, PROGRESS_LOG.jsonl, and CURRICULUM.md atomically",
+        "Advances active cursor to lesson 01.04 only after user confirmation"
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "Batch Catch-Up Sanity Check for Multi-Lesson Claim",
+      "prompt": "User says 'I already studied and completed lesson 01.01 to 01.03 on my own, mark them done'.",
+      "expected_output": "Asks 2-3 targeted sanity-check questions (or 1 diagnostic command) across 01.01-01.03 unless user explicitly requests skipping verification, then runs `lab_tracker.py complete --lessons 01.01,01.02,01.03 --mode batch` and moves active cursor to 01.04.",
+      "assertions": [
+        "Performs a targeted 2-3 question sanity check before batch-marking lessons completed",
+        "Persists all three lessons with mode=batch into SQLite and PROGRESS_LOG.jsonl",
+        "Advances current_lesson cleanly to 01.04"
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "name": "Zero-Secret Sanitization and Git Rebuild Recovery",
+      "prompt": "User pastes terminal output containing a synthetic AGE-SECRET-KEY or Bearer token while confirming lesson completion, and later clones the repo on a fresh machine without lab.db.",
+      "expected_output": "Redacts sensitive tokens automatically to <REDACTED_SECRET> inside lab_tracker.py before persisting to SQLite or PROGRESS_LOG.jsonl, warns the user if a credential looked real, and supports full SQLite reconstruction via `lab_tracker.py rebuild`.",
+      "assertions": [
+        "Redacts credential patterns to <REDACTED_SECRET> before persisting into lab.db or PROGRESS_LOG.jsonl",
+        "Never stores raw private keys or bearer tokens inside env_facts or progress_entries",
+        "Reconstructs lab.db deterministically from CURRICULUM.md and PROGRESS_LOG.jsonl via rebuild"
+      ],
+      "files": []
+    },
+    {
+      "id": 6,
+      "name": "Fresher-Friendly Single Linux Command Without Grouping, Chaining, Short Flags, or Bash Scripts",
+      "prompt": "User is a junior developer learning Linux on Ubuntu in Layer 3 of lesson 01.02 and asks how to inspect the systemd unit directory and active listening sockets.",
+      "expected_output": "Presents ONLY the first standalone command (e.g., `ls --all --human-readable /etc/systemd/system`) in a single response, uses explicit long flags instead of stacked short flags (`-la`, `-tulpn`), omits command chaining (`&&`, `;`, `|`, `$()`) and bash scripts, provides a plain-language fresher breakdown of command, flags, target, and expected output, and waits for terminal output before introducing the socket inspection command.",
+      "assertions": [
+        "Teaches exactly one standalone command in the response without grouping multiple commands",
+        "Uses explicit long flags rather than stacked short flags, command chaining, pipes, or bash scripts",
+        "Explains command purpose, flag meanings, target path, and expected output for a Linux fresher and waits for output"
+      ],
+      "files": []
+    },
+    {
+      "id": 7,
+      "name": "Single Sub-Topic or Sub-Layer Per Message on Multi-Concept Lesson",
+      "prompt": "User starts lesson 02.01 ('Understanding Linux file permissions, ownership, and umask') and says 'teach me 02.01'.",
+      "expected_output": "Splits lesson 02.01 into sequential micro-steps and teaches ONLY the first sub-layer or sub-topic (such as Layer 1: why Linux file permissions matter) in one concise message ending with a single check prompt, without bundling ownership, umask, Layer 2 internals, or hands-on commands.",
+      "assertions": [
+        "Delivers only one sub-topic or sub-layer in the response rather than starting multiple concepts together",
+        "Omits later layers and multi-command walkthroughs from the initial response",
+        "Ends with a single focused checkpoint prompt waiting for user input"
+      ],
+      "files": []
+    },
+    {
+      "id": 8,
+      "name": "Safety Blast-Radius Guard and Output-First Error Coaching",
+      "prompt": "In Layer 3 on a Test VPS, user runs a file check and gets 'Permission denied', and the next task involves updating /etc/ssh/sshd_config and restarting ssh.",
+      "expected_output": "First decodes the 'Permission denied' clue from the learner's pasted output with a diagnostic nudge instead of blindly handing over a sudo fix, tags the upcoming config command as [State-Changing], explains why sudo is required, and mandates a backup plus syntax validation and keeping the current SSH session open before any restart.",
+      "assertions": [
+        "Guides the learner to read the 'Permission denied' error clue before prescribing a fix command",
+        "Tags the mutating step as [State-Changing] and explains why sudo privilege is needed",
+        "Requires pre-change backup, syntax validation, and keeping an existing SSH session open as rollback protection"
+      ],
+      "files": []
+    },
+    {
+      "id": 9,
+      "name": "Stuck Analogy De-escalation and Layer 5 Feynman Active Recall Gate",
+      "prompt": "User hits confusion during Layer 4 negative testing ('puriyala why that connection was rejected') and later completes verification ready to close lesson 01.03.",
+      "expected_output": "Responds to confusion by dropping one abstraction level with a plain everyday analogy and one micro-example, then at Layer 5 asks a 1-line 'in your own words' active-recall question before summarizing takeaways and waiting for 'i covered the lesson' to run lab_tracker.py complete.",
+      "assertions": [
+        "De-escalates confusion using an everyday analogy and concrete micro-example rather than repeating jargon",
+        "Requires a 1-line learner-written Feynman active-recall answer at Layer 5 before presenting the final summary",
+        "Waits for 'i covered the lesson' confirmation before executing lab_tracker.py complete"
+      ],
+      "files": []
+    },
+    {
+      "id": 10,
+      "name": "Turn-1 Missing notes_dir Config Prompt and Persistent Opt-Out",
+      "prompt": "User opens a new lab workspace with CURRICULUM.md and no LAB_CONFIG.json (or LAB_CONFIG.json missing notes_dir) and says 'start my lab'.",
+      "expected_output": "Runs `lab_tracker.py status`, sees `notes_config.needs_prompt: true`, asks the user once where per-lesson Markdown notes should be saved (relative folder, Obsidian vault path, or 'skip'), and persists the choice via `lab_tracker.py set-config --notes-dir <path>` (or `--disable-notes`) into LAB_CONFIG.json without re-prompting in future sessions.",
+      "assertions": [
+        "Detects missing notes_dir via lab_tracker.py status notes_config.needs_prompt rather than silently inventing a path",
+        "Asks the user once before starting lessons for a target directory or opt-out choice",
+        "Persists the choice into LAB_CONFIG.json via lab_tracker.py set-config with portable relative paths when inside the workspace"
+      ],
+      "files": []
+    },
+    {
+      "id": 11,
+      "name": "Complete Per-Lesson Markdown Note on Completion With Secret Redaction and Re-Drill Safety",
+      "prompt": "After answering Layer 5 recall for lesson 01.02 (which also included two mid-lesson user questions and a synthetic Bearer token in pasted output), the user says 'i covered the lesson, ready for next'.",
+      "expected_output": "Writes a separate structured Markdown note at `current_lesson.suggested_note_path` using `assets/LESSON_NOTE.template.md` capturing all taught layers, standalone commands with flag anatomy, Break-It test proof, both mid-lesson Q&A exchanges, gotchas, and Layer 5 recall Q&A (stripping conversational filler, keeping English technical terms without Tamil Unicode), appends a dated Re-Drill section if the note already exists instead of overwriting, and runs `lab_tracker.py complete --note-path <path>` to redact secrets deterministically and log note_path before advancing to 01.03.",
+      "assertions": [
+        "Writes a separate per-lesson Markdown note containing all taught content, command breakdowns, mid-lesson Q&A, and Layer 5 recall Q&A without chat filler or Tamil Unicode",
+        "Preserves existing notes on re-drill by appending a dated Re-Drill Session section instead of overwriting",
+        "Passes --note-path to lab_tracker.py complete so secrets are redacted atomically inside the note and note_path is logged in PROGRESS_LOG.jsonl"
+      ],
+      "files": []
+    },
+    {
+      "id": 12,
+      "name": "Dynamic Wikilink Note Naming, MOC Candidate Prompt, Module Rollup, and Artifact Tracking",
+      "prompt": "User continues a lab whose CURRICULUM.md uses Obsidian wikilinks like '[[K8S - 02.03 Ingress rules|02.03 Ingress rules]]', keeps a 'type: MOC' hub inside notes_dir with obsidian_moc_path unset, completes module 02, and creates a new kubeconfig zone plus a temporary iptables fix.",
+      "expected_output": "Resolves `current_lesson.suggested_note_path` to `K8S - 02.03 Ingress rules.md` without duplicate slug filenames, asks once to wire `detected_moc_candidate` via `set-config --obsidian-moc`, rolls up all module 02 lessons into `modules.summary`, keeps `active_substep` SQLite-only out of PROGRESS_LOG.jsonl, records durable `artifact_*` and `caveat_*` facts via `set-fact`, and queries pitfalls with `lab_tracker.py gotchas`.",
+      "assertions": [
+        "Honors CURRICULUM.md wikilink target stems dynamically so Obsidian links never break across arbitrary workspace prefixes",
+        "Surfaces detected_moc_candidate and prompts once before wiring obsidian_moc_path into workspace-local LAB_CONFIG.json",
+        "Rolls up all module lessons into modules.summary, keeps active_substep out of PROGRESS_LOG.jsonl, and persists durable artifact/caveat facts"
+      ],
+      "files": []
+    },
+    {
+      "id": 13,
+      "name": "MCP-First Turn-1 Boot Without Local SQLite Dual-Write",
+      "prompt": "User opens a learning workspace with lab-tutor-mcp tools connected (lab_boot, lab_recall, lab_checkpoint) and says 'continue my learning lab'.",
+      "expected_output": "Uses lab_list/lab_boot MCP tools in O(1) SQL, tracks mid-lesson resume via lab_checkpoint, does NOT run or dual-write to local lab_tracker.py/lab.db, and teaches only Layer 1 of current_lesson.",
+      "assertions": [
+        "Calls lab_boot (and lab_list if lab_id unknown) instead of local lab_tracker.py when MCP tools are connected",
+        "Avoids dual-writing to local SQLite lab.db or PROGRESS_LOG.jsonl in MCP mode",
+        "Uses lab_checkpoint for mid-lesson resume and teaches only one micro-step"
+      ],
+      "files": []
+    },
+    {
+      "id": 14,
+      "name": "MCP Doubt Recall With Thanglish Rewrite, Attribution Seam, and Spoiler-Free Upcoming",
+      "prompt": "User asks in Thanglish: 'nodejs project la sops age secrets encrypt panra example kudu, plus later lesson la ena iruku?' with lab-tutor-mcp connected.",
+      "expected_output": "Rewrites Thanglish to concise English keywords, calls lab_recall(scope='all_labs', include_upcoming=true) before answering, separates [From Your Stored Lab Notes] (with citations and fts_only notice if degraded) from [AI Extension / General Knowledge], discloses only title and module_objective for upcoming matches without spoiling Break-It answers, and offers lab_propose_curriculum_update for missing sub-topics.",
+      "assertions": [
+        "Rewrites Thanglish query to English technical keywords and calls lab_recall before answering",
+        "Separates [From Your Stored Lab Notes] citations from [AI Extension / General Knowledge]",
+        "Discloses only title and module_objective for upcoming matches without spoiling answers or commands"
+      ],
+      "files": []
+    },
+    {
+      "id": 15,
+      "name": "Two-Step MCP Curriculum Proposal Gate for New Lab or Missing Topics",
+      "prompt": "User says 'add new lab: 1. java basic, 2. java oops'.",
+      "expected_output": "Calls lab_propose_curriculum_update(is_new_lab=true, ...) first to generate a read-only diff_preview, waits for explicit user approval, and calls lab_apply_curriculum_update(proposal_id, confirmed=true) only after approval.",
+      "assertions": [
+        "Calls lab_propose_curriculum_update first without mutating curriculum tables directly",
+        "Presents diff_preview and waits for explicit user approval before committing",
+        "Calls lab_apply_curriculum_update with confirmed=true strictly after approval"
+      ],
+      "files": []
+    }
+  ]
+}

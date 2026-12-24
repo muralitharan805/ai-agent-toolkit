@@ -1,18 +1,25 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "AgentSuiteManifest",
   "type": "object",
+  "additionalProperties": false,
   "properties": {
-    "suite_name": { "type": "string" },
-    "topic_path": { "type": "string" },
+    "suite_name": { "type": "string", "minLength": 1 },
+    "topic_path": { "type": "string", "minLength": 1 },
     "description": { "type": "string" },
+    "deploy_scope": {
+      "type": "string",
+      "enum": ["workspace", "global_antigravity_app"]
+    },
     "components": {
       "type": "object",
+      "additionalProperties": false,
       "properties": {
         "skills": {
           "type": "array",
           "items": {
             "type": "object",
+            "additionalProperties": false,
             "properties": {
               "name": { "type": "string" },
               "archetype": { "enum": ["domain_knowledge", "procedural_execution"] },
@@ -25,12 +32,69 @@
           "type": "array",
           "items": {
             "type": "object",
+            "additionalProperties": false,
             "properties": {
               "name": { "type": "string" },
               "trigger": { "enum": ["model_decision", "glob", "always_on", "manual"] },
               "path": { "type": "string" }
             },
             "required": ["name", "trigger", "path"]
+          }
+        },
+        "subagents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string" },
+              "read_only": { "type": "boolean" },
+              "path": { "type": "string" }
+            },
+            "required": ["name", "path"]
+          }
+        },
+        "hooks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string" },
+              "events": {
+                "type": "array",
+                "items": {
+                  "enum": ["SessionStart", "PreToolUse", "PostToolUse", "PreInvocation", "PostInvocation", "Stop"]
+                }
+              },
+              "path": { "type": "string" }
+            },
+            "required": ["name", "events", "path"]
+          }
+        },
+        "sidecars": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string" },
+              "mode": { "enum": ["command", "schedule"] },
+              "path": { "type": "string" }
+            },
+            "required": ["id", "mode", "path"]
+          }
+        },
+        "plugins": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string" },
+              "path": { "type": "string" }
+            },
+            "required": ["name", "path"]
           }
         }
       },

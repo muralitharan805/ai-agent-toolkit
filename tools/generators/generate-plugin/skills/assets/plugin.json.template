@@ -1,0 +1,27 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "<plugin-name>",
+  "displayName": "<Plugin Display Name>",
+  "version": "1.0.0",
+  "description": "<Concise 1-2 sentence summary of what this plugin bundles and when to enable it.>",
+  "suggestedPrompts": [
+    "<Starter prompt 1>",
+    "<Starter prompt 2>"
+  ],
+  "skills": [
+    "infra/docker/compose-architect",
+    "infra/docker/dockerfile-builder"
+  ],
+  "rules": [
+    "infra/sops-age/rules/sops-age-rules.md"
+  ],
+  "author": {
+    "name": "ai-agent-toolkit",
+    "url": "https://github.com/muralitharan805/ai-agent-toolkit"
+  },
+  "license": "MIT",
+  "keywords": [
+    "toolkit",
+    "plugin"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "safety-guardrails",
+  "displayName": "Safety Guardrails",
+  "version": "1.0.0",
+  "description": "Deterministic Harness Engineering plugin bundling a PreToolUse command safety hook and a read-only security-auditor subagent.",
+  "hooks": "hooks.json",
+  "author": {
+    "name": "ai-agent-toolkit",
+    "url": "https://github.com/muralitharan805/ai-agent-toolkit"
+  },
+  "license": "MIT",
+  "keywords": [
+    "security",
+    "hooks",
+    "guardrails",
+    "subagent",
+    "harness-engineering"
+  ]
+}

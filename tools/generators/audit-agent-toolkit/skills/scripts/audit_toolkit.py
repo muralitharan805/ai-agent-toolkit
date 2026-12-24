@@ -22,7 +22,12 @@ from typing import Dict, List, Any, Tuple
 
 HARD_RULE_BYTES = 24000  # Official per-rule limit including expanded @[...] references.
 WARN_CHAR_LIMIT = 8000
-MAX_SKILL_LINES = 500  # Toolkit authoring policy, not an Antigravity platform limit.
+MAX_SKILL_LINES = 500  # Toolkit authoring policy (warning; fails under --strict), not an Antigravity platform limit.
+PER_READ_MAX_LINES = 800
+PER_READ_MAX_BYTES = 46080
+PRELOADED_BODY_MAX_BYTES = 24000
+STANDALONE_RULE_NAMES = {"AGENTS.md", "GEMINI.md"}
+FRONTMATTER_RE = re.compile(r"^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n([\s\S]*))?$")
 # Project-specific names are intentionally not published in the public toolkit.
 # Set AI_AGENT_TOOLKIT_PRIVATE_TOKENS as a comma-separated local environment
 # variable before running the optional domain-name isolation check.
@@ -54,23 +59,24 @@ def parse_arguments() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def parse_yaml_frontmatter(content: str) -> Tuple[Dict[str, Any], List[str]]:
-    """Extract and parse YAML frontmatter from markdown content."""
+def parse_yaml_frontmatter(content: str) -> Tuple[Dict[str, Any], str, List[str]]:
+    """Extract and parse YAML frontmatter and markdown body."""
     errors: List[str] = []
     frontmatter: Dict[str, Any] = {}
 
     if not content.startswith("---"):
         errors.append("Missing starting '---' YAML frontmatter delimiter.")
-        return frontmatter, errors
+        return frontmatter, content, errors
 
-    parts = content.split("---", 2)
-    if len(parts) < 3:
+    match = FRONTMATTER_RE.match(content)
+    if not match:
         errors.append("Unclosed '---' YAML frontmatter delimiter.")
-        return frontmatter, errors
+        return frontmatter, content, errors
 
+    body = match.group(2) or ""
     try:
         import yaml
-        parsed = yaml.safe_load(parts[1])
+        parsed = yaml.safe_load(match.group(1))
         if isinstance(parsed, dict):
             frontmatter = parsed
         else:
@@ -78,7 +84,7 @@ def parse_yaml_frontmatter(content: str) -> Tuple[Dict[str, Any], List[str]]:
     except Exception as err:
         errors.append(f"YAML parsing error: {err}")
 
-    return frontmatter, errors
+    return frontmatter, body, errors
 
 
 def audit_skills(repo_root: str) -> Tuple[List[Dict[str, Any]], int, int]:
@@ -105,10 +111,22 @@ def audit_skills(repo_root: str) -> Tuple[List[Dict[str, Any]], int, int]:
                 lines = content.splitlines()
 
             line_count = len(lines)
+            file_bytes = len(content.encode("utf-8"))
             if line_count > MAX_SKILL_LINES:
-                errors.append(f"Exceeds {MAX_SKILL_LINES} lines limit ({line_count} lines).")
+                warnings.append(
+                    f"Exceeds toolkit {MAX_SKILL_LINES}-line guideline ({line_count} lines)."
+                )
+            if line_count > PER_READ_MAX_LINES or file_bytes > PER_READ_MAX_BYTES:
+                warnings.append(
+                    f"Exceeds Antigravity per-read ceiling ({PER_READ_MAX_LINES} lines / {PER_READ_MAX_BYTES} bytes)."
+                )
 
-            fm, fm_errors = parse_yaml_frontmatter(content)
+            fm, body, fm_errors = parse_yaml_frontmatter(content)
+            body_bytes = len(body.encode("utf-8"))
+            if body_bytes > PRELOADED_BODY_MAX_BYTES:
+                warnings.append(
+                    f"Body exceeds Antigravity preloaded {PRELOADED_BODY_MAX_BYTES}-byte limit ({body_bytes} bytes)."
+                )
             errors.extend(fm_errors)
 
             name = fm.get("name")
@@ -170,20 +188,32 @@ def audit_rules(repo_root: str) -> Tuple[List[Dict[str, Any]], int, int]:
                 if re.search(r"@\[[^\]]+\]\([^)]+\)", content):
                     warnings.append("Inline @[...] includes are present; their expanded size is not checked.")
 
-                fm, fm_errors = parse_yaml_frontmatter(content)
-                errors.extend(fm_errors)
+                is_standalone = file_name in STANDALONE_RULE_NAMES
+                rules_idx = len(parts) - 1 - parts[::-1].index("rules")
+                if (len(parts) - 1) > rules_idx:
+                    warnings.append(
+                        "Nested rule inside subdirectory under 'rules/'; Antigravity ignores nested rules unless listed in rules.json."
+                    )
 
-                trigger = fm.get("trigger")
-                if not trigger:
-                    errors.append("Missing required frontmatter 'trigger'.")
-                elif trigger not in VALID_TRIGGERS:
-                    errors.append(f"Invalid trigger '{trigger}'. Must be one of: {VALID_TRIGGERS}.")
-                elif trigger == "glob":
-                    globs = fm.get("globs", fm.get("glob"))
-                    if not isinstance(globs, str) or not all(piece.strip() for piece in globs.split(",")):
-                        errors.append("Glob triggers require 'globs' or 'glob' as a non-empty comma-separated string.")
+                fm, _body, fm_errors = parse_yaml_frontmatter(content)
+                if is_standalone and not content.startswith("---"):
+                    trigger = "always_on"
+                elif is_standalone and fm_errors:
+                    warnings.extend(fm_errors)
+                    trigger = "always_on"
+                else:
+                    errors.extend(fm_errors)
+                    trigger = fm.get("trigger")
+                    if not trigger:
+                        errors.append("Missing required frontmatter 'trigger'.")
+                    elif trigger not in VALID_TRIGGERS:
+                        errors.append(f"Invalid trigger '{trigger}'. Must be one of: {VALID_TRIGGERS}.")
+                    elif trigger == "glob":
+                        globs = fm.get("globs", fm.get("glob"))
+                        if not isinstance(globs, str) or not all(piece.strip() for piece in globs.split(",")):
+                            errors.append("Glob triggers require 'globs' or 'glob' as a non-empty comma-separated string.")
 
-                if not fm.get("description"):
+                if not is_standalone and not fm.get("description"):
                     if trigger == "model_decision":
                         errors.append("Missing description required by model_decision rules.")
                     else:

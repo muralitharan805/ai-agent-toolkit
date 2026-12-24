@@ -1,0 +1,29 @@
+{
+  "display_name": "Weekly PR Check",
+  "description": "Lists open pull requests with failing checks every Monday at 9:00 AM.",
+  "builtin": "schedule",
+  "restart_policy": "always",
+  "args": [
+    "CRON_TZ=UTC 0 9 * * 1",
+    "agentapi",
+    "new-conversation",
+    "--",
+    "In ${repo_dir}, list open pull requests with failing checks and summarize the failures."
+  ],
+  "arguments": [
+    {
+      "key": "repo_dir",
+      "description": "Repository workspace to inspect",
+      "workspace_arg": {}
+    }
+  ],
+  "agent_permissions": {
+    "workspace_uris": [
+      "${repo_dir}"
+    ],
+    "access_grants": [
+      "command(gh pr list)",
+      "command(gh pr checks)"
+    ]
+  }
+}

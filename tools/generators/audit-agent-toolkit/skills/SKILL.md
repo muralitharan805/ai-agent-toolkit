@@ -1,6 +1,10 @@
 ---
 name: audit-agent-toolkit
-description: "Audits ai-agent-toolkit and global configuration for character limits (12k chars, 500 lines), frontmatter syntax, global parity, and security isolation. Triggered by 'audit:', 'audit-toolkit:', or '/audit-agent-toolkit'."
+description: "Audits ai-agent-toolkit and global rule file sizes for Antigravity limits (24 KB per rule, 8k toolkit target, 500-line skill policy), frontmatter syntax, deprecated workflows, and keyword isolation. Triggered by 'audit:', 'audit-toolkit:', or '/audit-agent-toolkit'. Don't use for deduplication merges (use consolidate-agent-toolkit) or single-skill eval suites (use eval-skill)."
+metadata:
+  dependencies: "generate-skill, generate-rule, ai-agent-toolkit"
+  framework_version: "Antigravity Rules & Skills Docs (2026-12)"
+  last_verified_date: "2026-12-24"
 ---
 
 # Audit Agent Toolkit (`audit-agent-toolkit`)
@@ -46,27 +50,28 @@ Consult the bundled reference guides and tools:
 Execute the bundled audit utility directly via terminal:
 
 ```bash
-# Standard whole-repo audit:
-python3 tools/generators/audit-agent-toolkit/skills/scripts/audit_toolkit.py
+# Standard whole-repo audit (uses PEP 723 metadata; python3 works if pyyaml is pre-installed):
+uv run tools/generators/audit-agent-toolkit/skills/scripts/audit_toolkit.py
 
 # Machine-readable JSON output:
-python3 tools/generators/audit-agent-toolkit/skills/scripts/audit_toolkit.py --json
+uv run tools/generators/audit-agent-toolkit/skills/scripts/audit_toolkit.py --json
 
 # Strict mode (warnings treated as failures):
-python3 tools/generators/audit-agent-toolkit/skills/scripts/audit_toolkit.py --strict
+uv run tools/generators/audit-agent-toolkit/skills/scripts/audit_toolkit.py --strict
 
-# Include global ~/.gemini/ parity check:
-python3 tools/generators/audit-agent-toolkit/skills/scripts/audit_toolkit.py --check-global
+# Include global ~/.gemini/ size check:
+uv run tools/generators/audit-agent-toolkit/skills/scripts/audit_toolkit.py --check-global
 ```
 
 ---
 
-### Phase 3: Evaluating the 4 Audit Dimensions
+### Phase 3: Evaluating the 5 Audit Dimensions
 
 The audit script inspects:
 1. **📏 Size & Boundary Limits**:
-   - Every `SKILL.md` MUST be $\le 500$ lines.
-   - Rules must fit Antigravity’s 24,000 UTF-8-byte per-file limit (including expanded inline includes). The script checks source bytes, not expanded includes; toolkit warns above 8,000 characters.
+   - `SKILL.md` toolkit target is ≤ 500 lines (warning; fails under `--strict`); platform limits warned separately (800 lines / 46,080 B per-read ceiling, 24,000 B preloaded body limit).
+   - Rules must fit Antigravity’s 24,000 UTF-8-byte per-file limit (after expanding inline includes). `audit_toolkit.py` checks source bytes; run `validate_rule.py` for `@[label](path)` expansion. Toolkit warns above 8,000 characters.
+   - Use `bin/budget_report.py` for aggregate 20,000-token active-rule estimates (skills/agents/MCP share a separate 20,000-token customization budget).
 2. **🏷️ YAML Frontmatter & GUI Syntax**:
    - Skills must have valid `name:` matching directory and imperative `description:`.
    - Rules must have valid `trigger:` (`model_decision`, `glob`, `always_on`, `manual`).
@@ -100,8 +105,8 @@ Status             : [PASS 🟢 | NEEDS ATTENTION 🔴]
 ```
 
 2. **Remediation Action Plan**:
-   - If a rule exceeds 12,000 characters: Recommend splitting into focused sub-rules using `model_decision` or `glob`.
-   - If a skill exceeds 500 lines: Move reference manuals to `references/` or code to `scripts/`.
+   - If a rule exceeds 8,000 characters (warning) or 24,000 UTF-8 bytes (hard limit): Split into focused sub-rules using `model_decision` or `glob`.
+   - If a skill exceeds 500 lines (warning) or 24,000-byte body / 46,080-byte file ceiling: Move reference manuals to `references/` or code to `scripts/`.
    - If deprecated workflows exist: Propose migrating them to 5-pillar **Procedural Skills**.
 
 ---

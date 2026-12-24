@@ -79,31 +79,34 @@ Running test suites or full linting against an entire repository on every git co
                [Commit Saved to Git History]
 ```
 
-### Husky & lint-staged Setup
+### Husky v9+ & `lint-staged` Setup (Node.js / TypeScript)
 ```bash
 # 1. Install dev dependencies with pnpm
 pnpm add -D husky lint-staged @commitlint/cli @commitlint/config-conventional
 
-# 2. Initialize Husky
+# 2. Initialize Husky v9 (creates plain .husky/ hooks — no husky.sh boilerplate)
 pnpm exec husky init
 ```
 
 `.husky/pre-commit`:
-```bash
-#!/usr/bin/env sh
-. "$(dirname -- "$0")/_/husky.sh"
-
+```sh
 pnpm exec lint-staged
-gitleaks protect --staged --verbose
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "Error: gitleaks is not installed. Commit blocked (fail-closed)." >&2
+  exit 1
+fi
+gitleaks git --staged --redact --no-banner
 ```
+*(Older GitLeaks `< v8.19`: replace the last line with `gitleaks protect --staged --redact --no-banner`. Always pass `--redact` so matched secrets are never printed to terminal logs. For `sops` + `age` repos, merge `.gitleaks.toml` rules from `infra/sops-age`.)*
 
 `.husky/commit-msg`:
-```bash
-#!/usr/bin/env sh
-. "$(dirname -- "$0")/_/husky.sh"
-
+```sh
 pnpm exec commitlint --edit "$1"
 ```
+
+### Non-Node Repositories (Python / Java)
+Use the `pre-commit` framework (`assets/pre-commit-config.template.yaml`, initialized with `pre-commit install && pre-commit install --hook-type commit-msg`) or `lefthook` instead of adding Node.js solely for Husky.
 
 ---
 

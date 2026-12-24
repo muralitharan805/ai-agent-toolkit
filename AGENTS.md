@@ -3,110 +3,86 @@
 # AI Agent Toolkit Authoring, Architecture & Quality Standards
 
 ## Description
-This rule governs all development, scaffolding, refactoring, and synchronization within the `ai-agent-toolkit` repository (`muralitharan805/ai-agent-toolkit`). It mandates that any AI agent operating in this codebase adhere to the official `agentskills.io` 5-pillar specification, the Principal Architect engineering mindset, modern framework currency, strict Antigravity rule triggers, automated Python validation gates, and zero-hardcoding synchronization standards.
+Governs all authoring, scaffolding, refactoring, and synchronization in `ai-agent-toolkit` (`muralitharan805/ai-agent-toolkit`). Mandates deduplication, dynamic taxonomy, the 5-pillar `agentskills.io` bundle, all 6 Antigravity primitives, modern framework currency, accurate platform size limits, and strict automated validation gates.
 
 ## Constraints
 
 ### 1. Mandatory Deduplication & Smart Upsert
-- Before creating a new file, the agent MUST inspect the workspace (`frameworks/`, `infra/`, `shared/`, `domains/`, `tools/`) for existing skills or rules covering the target topic.
-- When consolidating, refactoring, or deduplicating components, the agent MUST execute `python3 tools/generators/consolidate-agent-toolkit/skills/scripts/scan_duplicates.py <target-dir>` to automatically discover semantic clusters and overlapping files.
-- If a related component exists, the agent MUST update and merge new requirements into the existing bundle rather than creating duplicate or overlapping files.
+- Before creating any file, inspect `frameworks/`, `infra/`, `shared/`, `domains/`, `tools/`, and `plugins/` for overlap.
+- When refactoring or deduplicating, run `uv run tools/generators/consolidate-agent-toolkit/skills/scripts/scan_duplicates.py <target-dir>`.
+- If a related module exists, UPDATE and merge unique requirements instead of creating duplicates.
 
-### 2. Dynamic Deep Domain Architecture
-- The repository follows an **infinite-depth dynamic discovery** model. You can group domains using any level of nesting.
-- **Hierarchy Structure**: `[Category] / [Sub-Category] / ... / [Topic] / [Sub-Topic]`
-- **The Bundle Definition**: A "Domain Bundle" is recognized dynamically at the end-of-directory when a `skills/` or `rules/` directory is present.
-- **STRICTLY FORBIDDEN**: 
-  - Creating standalone `skills/` or `rules/` directories at the top layer level.
-  - Adding redundant topic nesting inside the `skills/` directory (e.g., `.../skills/angular-enterprise-forms/SKILL.md` is strictly forbidden. It must be `.../skills/SKILL.md`).
+### 2. Dynamic Deep Domain Architecture & Tools Taxonomy
+- **Consumer roots**: `frameworks/`, `infra/`, `shared/`, `domains/` (infinite-depth nesting ending in `skills/` or `rules/`).
+- **Tools root**: `tools/<family>/<tool-name>/` (`generators/` is one dynamic family, not hardcoded). `tools/` MUST stay excluded from consumer `--all` syncs (opt-in selector only).
+- **Plugins root**: `plugins/<name>/plugin.json` using canonical `skills[]` / `rules[]` selectors — NEVER copy-paste canonical `SKILL.md` files into plugins.
+- **STRICTLY FORBIDDEN**:
+  - Standalone `skills/` or `rules/` at repo top level.
+  - Redundant nested topic dirs inside `skills/` (MUST be `.../skills/SKILL.md`, NOT `.../skills/<topic>/SKILL.md`).
 
-### 3. Dynamic Tools Taxonomy
-- `tools/` is the root for toolkit-internal authoring, generation, validation, evaluation, audit, consolidation, and migration capabilities.
-- Tool organization is dynamic: `tools/<family>/<tool-name>/`. `generators/` is one family, not a hardcoded special case.
-- Every tool bundle follows the same module convention: optional `rules/` plus a `skills/` bundle containing `SKILL.md`, `references/`, `scripts/`, `assets/`, and `evals/` as needed.
-- New generator engines MUST be placed under `tools/generators/<generator-name>/` unless an existing non-generator family is semantically correct.
-- Before creating a new tool, recursively inspect `tools/` for an overlapping capability and update the existing bundle when possible.
-- `tools/` MUST remain excluded from normal consumer sync and `--all`; internal tools are synchronized only by explicit selector.
-- Discovery code MUST NOT hardcode individual tool names or assume `generators/` is the only tool family.
+### 3. The 6 Antigravity Primitives & 5-Pillar Skill Standard
+- **Skill (`skills/SKILL.md`)**: YAML frontmatter (`name` kebab-case matching dir, concise `description` ≤ 1,024 chars with negative trigger, optional `disable-slash-command`/`disable-model-invocation` booleans, toolkit-custom `metadata.framework_version` + `metadata.last_verified_date`). Body < 500 lines (toolkit target), < 24,000 B preloaded body limit, < 800 lines / 46,080 B per-read ceiling, `## Gotchas` section. Supporting dirs: `references/`, `scripts/` (PEP 723 `>=3.10`, JSON stdout, diagnostics stderr, `--help`), `assets/` (JSON Schema **Draft 2020-12**), `evals/` (`evals.json`).
+- **Rule (`rules/*.md`, `AGENTS.md`, `GEMINI.md`)**: Toolkit target **6,000–8,000 chars**; platform hard limit **24,000 UTF-8 bytes after expanding `@[label](path)` includes**; aggregate active rules budget **20,000 tokens** (separate from the 20,000-token skills/agents/MCP customization budget).
+- **Subagent (`agents/<name>.md` or `<name>/agent.md`)**: Least-privilege explicit `tools:` allowlist, `mainAgent: false` for delegate-only helpers, no mutation tools on read-only auditors.
+- **Hook (`hooks.json`)**: Native camelCase protojson; safety gates MUST exit `0` with `{"decision": "deny", "reason": "..."}` (user/workspace hooks fail open).
+- **Sidecar (`sidecars/<id>/sidecar.json`)**: Antigravity App + global plugins ONLY (`~/.gemini/config/plugins/`), never workspace `.agents/plugins/` or CLI.
+- **Plugin (`plugins/<name>/plugin.json`)**: Single toggleable deployment unit compiled via `bin/plugin_compiler.py` (`--all` never scans `plugins/`).
 
-### 4. The 5-Pillar Modular Skill Architecture (`agentskills.io` Standard)
-Every skill scaffolded or modified in this repository MUST strictly implement the 5-pillar modular directory bundle:
-- **Pillar 1: Core Instruction (`SKILL.md`)**:
-  - YAML frontmatter: `name` (kebab-case matching directory name) and `description` (1–1024 characters in third-person imperative phrasing).
-  - Body: Strictly under 500 lines. Structured around explicit execution phases, clear personas, and a mandatory `## Gotchas` section.
-- **Pillar 2: Authoritative References (`references/`)**:
-  - Granular API specifications, edge-case runbooks, and deep architectural guidelines loaded on demand.
-- **Pillar 3: Agentic Execution Scripts (`scripts/`)**:
-  - Standalone, idempotent CLI automation tools. Python scripts MUST use inline PEP 723 metadata (`# /// script ... ///`), emit structured JSON to `stdout`, diagnostics to `stderr`, and support `--help`.
-- **Pillar 4: Assets & Starter Templates (`assets/`)**:
-  - JSON schemas (Draft 2020-12), boilerplate configurations, and output templates.
-- **Pillar 5: Empirical Verification Suites (`evals/`)**:
-  - `evals/evals.json` containing realistic test cases with objective, binary assertions.
-  - `evals/grading.json` generated by `run_evals.py` recording pass rates and net skill lift ($\Delta_{\text{skill}}$).
+### 4. Rule Trigger Strategy
+- `trigger: model_decision` *(default)*: Requires `description`; zero upfront body cost.
+- `trigger: glob`: Requires **`globs: "<pattern1>, <pattern2>"`** as a **quoted comma-separated string** (NOT a YAML list!).
+- `trigger: always_on`: Universal workspace invariants only; avoid in global plugins.
+- `trigger: manual`: Explicit `@` mention only (not supported in Antigravity CLI).
+- Invalid or camelCase triggers (`alwaysOn`, `modelDecision`) in `rules/*.md` are silently discarded by Antigravity.
 
-### 5. Principal Architect Mindset & Strict Currency Invariant
-- **No Tutorial-Ware**: The agent MUST reject simplistic, "Hello World" happy-path examples. Code MUST handle concurrency, boundary validation, timeouts, and memory leak cleanup (e.g. `takeUntilDestroyed()`, stream unsubscriptions, component unmounting).
-- **Latest Stable Frameworks ONLY**:
-  - **Angular (v19+)**: Standalone components ONLY, fine-grained Signals reactivity (`signal`, `computed`, `resource`, `rxResource`), native block control flow (`@if`, `@for`), Typed Forms, and functional DI (`inject()`).
-  - **NestJS**: Clean Architecture, Zod/class-validator DTOs, functional guards, and correlation ID tracing.
-  - **Infra**: Compose v2, multi-stage BuildKit builds, non-root runtime users, and pnpm package management.
-- **Zero Deprecated Patterns**: The inclusion of obsolete patterns (e.g. Angular `NgModule`, `@Input()`/`@Output()` decorators, `BehaviorSubject` for local state, untyped forms, or legacy Docker links) is STRICTLY FORBIDDEN.
-- **Type Safety**: The use of explicit `any` types is strictly prohibited across all code and tests.
+### 5. Principal Architect Mindset & Modern Currency
+- **No Tutorial-Ware**: Handle concurrency, timeouts, boundary validation, and cleanup (`takeUntilDestroyed()`, stream teardown).
+- **Modern Stable Frameworks**: Angular v19+ standalone + Signals + `@if`/`@for` + Typed Forms + `inject()`; NestJS Clean Architecture + strict DTOs; Compose v2 + multi-stage BuildKit + non-root runtime + `pnpm`.
+- **Zero Deprecated Patterns / Zero `any`**: No `NgModule`, `@Input`/`@Output` decorators, `BehaviorSubject` local state, untyped forms, or explicit `any`.
 
-### 6. Antigravity Rules Specification & Trigger Optimization
-- **Character Budget**: Rule files MUST target 6,000–8,000 characters (optimal for token economy). The absolute hard ceiling is 12,000 characters (IDE truncation limit).
-- **Trigger Strategy Selection**:
-  - `trigger: model_decision` (Recommended Default for domain and feature rules; saves context tokens by loading on-demand via natural language `description:`).
-  - `trigger: glob` with `globs: [...]` (For language/filetype specific rules like styling or test suites).
-  - `trigger: always_on` (Reserved exclusively for universal workspace invariants like clean code and authoring standards).
-  - `trigger: manual` (For high-friction runbooks invoked explicitly with `@rule-name.md`).
+### 6. Workflows Policy & Repo-First Sync
+- Legacy `.agents/workflows/*.md` files are deprecated (no verified fixed removal date, still functional for now); author all new multi-step tasks as **Procedural Skills**.
+- Always author inside `ai-agent-toolkit` and sync via `bin/context.sh` (physical copies, zero symlinks, zero hardcoded destination paths). Use `-w` for `.agents/` and `-g --tool antigravity` for plugins containing Sidecars.
 
-### 7. Workflows Sunset & Procedural Skills Mandate
-- Google Antigravity IDE has officially deprecated standalone workflows (`.agents/workflows/*.md`), with full retirement on November 1, 2026.
-- The creation of new standalone `.agents/workflows/*.md` files is STRICTLY FORBIDDEN.
-- All sequential processes, deployment pipelines, scaffolding tasks, and automation sequences MUST be authored as **Procedural Skills** under `skills/[skill-name]/` with bundled scripts and checklists.
-
-### 8. Automated CLI Validation Gates
-Before presenting any generated, consolidated, or edited skill or rule to the user, the agent MUST run the bundled automated validators:
-- Validate Skill: `python3 tools/generators/generate-skill/skills/scripts/validate_skill.py <skill-path>`
-- Validate Rule: `python3 tools/generators/generate-rule/skills/scripts/validate_rule.py <rule-path>`
-- Verify Suite: `python3 tools/generators/generate-agent-suite/skills/scripts/verify_suite.py <target-dir>`
-- Grade Evals: `python3 tools/generators/eval-skill/skills/scripts/run_evals.py <skill-path> --save-grading`
-- Scan Overlaps: `python3 tools/generators/consolidate-agent-toolkit/skills/scripts/scan_duplicates.py <target-dir>`
-- Ecosystem Audit: `python3 tools/generators/audit-agent-toolkit/skills/scripts/audit_toolkit.py <repo-path>`
-
-All scripts MUST exit cleanly with code `0` (zero errors, zero warnings).
-
-### 9. Zero-Hardcoding Synchronization Protocol
-- All synchronization into consumer workspaces or global environments MUST use `bin/context.sh`.
-- Workspace destinations are resolved by `--tool` and `--target`; global destinations are tool-defined.
-- The agent MUST NEVER hardcode destination paths or rely on symlinks.
+### 7. Mandatory Strict CLI Validation Gates
+Run before finalizing any toolkit edit (must exit `0` with zero errors/warnings):
+- `uv run tools/generators/generate-skill/skills/scripts/validate_skill.py --strict <skill-path>`
+- `uv run tools/generators/generate-rule/skills/scripts/validate_rule.py --strict <rule-path>`
+- `uv run tools/generators/generate-subagent/skills/scripts/validate_subagent.py --strict <agent-path>`
+- `uv run tools/generators/generate-hook/skills/scripts/validate_hook.py --strict <hooks.json>`
+- `uv run tools/generators/generate-sidecar/skills/scripts/validate_sidecar.py --strict <sidecar.json>`
+- `uv run tools/generators/generate-plugin/skills/scripts/validate_plugin.py --strict <plugin-dir>`
+- `uv run tools/generators/generate-agent-suite/skills/scripts/verify_suite.py --strict <target-dir>`
+- `uv run tools/generators/eval-skill/skills/scripts/run_evals.py <skill-path> --dry-run`
+- `uv run tools/generators/audit-agent-toolkit/skills/scripts/audit_toolkit.py .`
 
 ## Examples
 
-### 1. Correct 5-Pillar Skill Directory Structure
+### Correct 5-Pillar Layout vs Forbidden Nesting
 ```text
+# CORRECT
 frameworks/angular/angular-enterprise-forms/
-├── rules/
-│   └── angular-enterprise-forms-rules.md
+├── rules/angular-enterprise-forms-rules.md
 └── skills/
-    ├── SKILL.md                          # Core instructions (< 500 lines) + Gotchas
-    ├── references/                       # Detailed architecture and CVA guides
-    │   ├── typed-forms-and-cva-patterns.md
-    │   └── validation-and-error-architecture.md
-    ├── scripts/                          # Automated linting/audit tool
-    │   └── audit_angular_forms.py
-    ├── assets/                           # Reusable error presenter component
-    │   └── form-error-presenter.component.ts
-    └── evals/                            # Verifiable test cases and grading report
-        ├── evals.json
-        └── grading.json
+    ├── SKILL.md
+    ├── references/
+    ├── scripts/
+    ├── assets/
+    └── evals/evals.json
+
+# FORBIDDEN
+frameworks/angular/angular-enterprise-forms/skills/angular-enterprise-forms/SKILL.md
 ```
 
-### 2. Forbidden Deprecated Workflow (STRICTLY FORBIDDEN)
-```bash
-# ❌ NEVER create standalone workflow files in .agents/workflows/*.md!
-# Use Procedural Skills under skills/[skill-name]/SKILL.md instead.
+### Correct Glob Rule Frontmatter
+```yaml
+---
+trigger: glob
+globs: "**/*.ts, **/*.tsx"
+description: "TypeScript coding invariants."
+framework_version: "TypeScript 5"
+last_verified_date: "2026-12-24"
+---
 ```
 
 <!-- AGENT_TOOLKIT_END -->

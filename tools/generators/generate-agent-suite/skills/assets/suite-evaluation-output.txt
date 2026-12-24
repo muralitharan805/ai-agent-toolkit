@@ -1,9 +1,14 @@
 === AGENT SUITE ANALYSIS & DISCOVERY ===
 Scenario: [Brief user request summary in professional English]
-Target Topic Directory: [e.g., frameworks/angular, infra/redis, shared/git, or a reviewed domain module]
+Repo Source Path: [e.g., frameworks/angular/<topic>, infra/redis/<topic>, shared/<topic>, tools/generators/<tool>, plugins/<name>]
 Action Plan:
-  - Skill (Domain or Procedural): [UPDATE existing `...` OR CREATE new modular bundle `SKILL.md` + `references/` + `scripts/` + `evals/` OR SKIPPED]
-  - Rule: [UPDATE existing `...` OR CREATE new `...` OR SKIPPED (Provide clear 1-sentence technical rationale)]
+  - Skill (Domain | Procedural): [UPDATE existing `...` OR CREATE `.../skills/SKILL.md` OR SKIPPED (1-sentence rationale)]
+  - Rule: [UPDATE existing `...` OR CREATE `.../rules/<name>.md` OR SKIPPED (1-sentence rationale)]
+  - Subagent: [UPDATE existing `...` OR CREATE `plugins/<name>/agents/<agent>.md` OR SKIPPED (1-sentence rationale)]
+  - Hook: [UPDATE existing `...` OR CREATE `plugins/<name>/hooks.json` OR SKIPPED (1-sentence rationale)]
+  - Sidecar (App + global only): [UPDATE existing `...` OR CREATE `plugins/<name>/sidecars/<id>/sidecar.json` OR SKIPPED (1-sentence rationale)]
+  - Plugin (Canonical Selector): [UPDATE existing `...` OR CREATE `plugins/<name>/plugin.json` OR SKIPPED (1-sentence rationale)]
   - Workflow: DEPRECATED (Routed into Procedural Skill)
-Verification Command: python3 tools/generators/generate-agent-suite/skills/scripts/verify_suite.py [target-topic-directory]
+Verification Command: uv run tools/generators/generate-agent-suite/skills/scripts/verify_suite.py --strict [repo-source-path]
+Sync Command: [./bin/context.sh -w <path> --target <project> OR ./bin/context.sh -g plugins/<name> --tool antigravity if Sidecar included]
 ========================================

@@ -1,0 +1,9 @@
+{
+  "lab_id": "default-lab",
+  "curriculum_path": "CURRICULUM.md",
+  "db_path": "lab.db",
+  "progress_log_path": "PROGRESS_LOG.jsonl",
+  "obsidian_moc_path": null,
+  "notes_dir": null,
+  "notes_enabled": true
+}

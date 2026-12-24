@@ -5,7 +5,7 @@
     {
       "id": 1,
       "name": "Objective Assertion Evaluation & Visual Scorecard",
-      "prompt": "Evaluate frameworks/angular/skills/angular-enterprise-forms against its test suite in evals/evals.json and output a visual scorecard.",
+      "prompt": "Evaluate frameworks/angular/angular-enterprise-forms/skills against its test suite in evals/evals.json and output a visual scorecard.",
       "expected_output": "Evidence-aware evaluation report: explicit deterministic file existence checks, semantic NOT_EVALUATED statuses without an agent run, and no invented baseline uplift.",
       "assertions": [
         "Discovers target skill directory and validates SKILL.md and evals/evals.json",

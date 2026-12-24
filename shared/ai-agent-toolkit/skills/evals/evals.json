@@ -5,13 +5,13 @@
     {
       "id": 1,
       "name": "Toolkit Architecture & Core Concepts Orientation",
-      "prompt": "I am working inside the ai-agent-toolkit repository. Can you explain the repository structure, how skills and rules are designed, and how to sync context?",
-      "expected_output": "Comprehensive architectural overview explaining consumer roots, dynamic tools families, the 5-pillar skill structure, Antigravity rule triggers, and context.sh usage.",
+      "prompt": "I am working inside the ai-agent-toolkit repository. Explain the repository structure, all 6 Antigravity primitives, and how to sync context.",
+      "expected_output": "Comprehensive overview covering consumer roots, dynamic tools/ families, canonical plugins/, all 6 primitives (Skills, Rules, Subagents, Hooks, Sidecars, Plugins), 5-pillar skill layout, and bin/context.sh usage.",
       "assertions": [
-        "Identifies frameworks/, infra/, shared/, domains/ as consumer roots and tools/ as internal authoring tools",
+        "Identifies frameworks/, infra/, shared/, domains/ as consumer roots and tools/ + plugins/ as excluded from --all",
+        "Explains all 6 Antigravity primitives and notes Sidecars require global App plugins (-g)",
         "Explains the 5-pillar skill architecture (SKILL.md, references, scripts, assets, evals)",
-        "Explains dynamic tools/<family>/<tool-name>/ organization with generators as one family",
-        "Provides bin/context.sh workspace and Antigravity global examples"
+        "Provides bin/context.sh workspace and global examples"
       ],
       "files": [
         "shared/ai-agent-toolkit/skills/SKILL.md",
@@ -21,14 +21,14 @@
     },
     {
       "id": 2,
-      "name": "New Component Scaffolding & Validation Protocol",
-      "prompt": "How do I add a new skill or rule to ai-agent-toolkit, and how do I verify it before committing?",
-      "expected_output": "Step-by-step guidance utilizing /generate-agent-suite or generator tools, running automated python validators, and enforcing the sunset of legacy workflows.",
+      "name": "New Component Scaffolding & Strict Validation Protocol",
+      "prompt": "How do I add a new skill, rule, subagent, hook, sidecar, or plugin to ai-agent-toolkit, and how do I verify it before committing?",
+      "expected_output": "Routes through /generate-agent-suite (or plugins/agent-suite-builder), runs --strict validators or verify_suite.py --strict, and avoids legacy workflows.",
       "assertions": [
-        "Recommends using /generate-agent-suite or dedicated generator skills",
-        "Mandates running validate_skill.py, validate_rule.py, or verify_suite.py CLI tools",
-        "Strictly prohibits creating legacy standalone .agents/workflows/*.md files",
-        "Enforces the Principal Architect mindset and zero-any type safety"
+        "Recommends /generate-agent-suite or dedicated primitive generator skills",
+        "Mandates running the --strict validator scripts or verify_suite.py --strict",
+        "Prohibits creating legacy standalone .agents/workflows/*.md files",
+        "Enforces Principal Architect mindset and zero-any type safety"
       ],
       "files": [
         "tools/generators/generate-agent-suite/skills/scripts/verify_suite.py"
@@ -36,18 +36,17 @@
     },
     {
       "id": 3,
-      "name": "Internal Tool Placement & Generator Family",
-      "prompt": "Create a new toolkit generator that produces API contract agent context. Where should the generator live, and where should its generated NestJS consumer context live?",
-      "expected_output": "Places the generator under tools/generators/<name>/ using the standard module structure, while placing generated NestJS consumer context under frameworks/nestjs/... after taxonomy discovery.",
+      "name": "Internal Tool Placement & Canonical Plugin Packaging",
+      "prompt": "Create a new toolkit generator that produces API contract context and explain how generator bundles are shipped as plugins.",
+      "expected_output": "Places the generator under tools/generators/<name>/, generated NestJS output under frameworks/nestjs/..., and explains canonical selector plugins under plugins/ (such as plugins/agent-suite-builder) compiled via bin/context.sh before agy plugin install.",
       "assertions": [
-        "Places the generator under tools/generators/<generator-name>/",
-        "Uses skills/SKILL.md with references, scripts, assets, and evals as needed",
-        "Does not place the generator back under shared/",
-        "Does not assume generated output belongs under tools/",
-        "Places NestJS consumer context under frameworks/nestjs after deduplication discovery"
+        "Places the generator under tools/generators/<generator-name>/ and consumer context under frameworks/nestjs/",
+        "Explains canonical plugins/<name>/plugin.json selectors with zero duplicated SKILL.md",
+        "Notes compiled plugin output (not raw canonical source) is validated/installed with agy plugin commands"
       ],
       "files": [
-        "shared/ai-agent-toolkit/skills/references/tools-and-generators-guide.md"
+        "shared/ai-agent-toolkit/skills/references/tools-and-generators-guide.md",
+        "plugins/agent-suite-builder/plugin.json"
       ]
     }
   ]

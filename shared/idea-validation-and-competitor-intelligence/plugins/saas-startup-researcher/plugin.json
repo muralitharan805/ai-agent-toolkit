@@ -1,0 +1,25 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "saas-startup-researcher",
+  "displayName": "SaaS Startup Researcher",
+  "version": "1.1.0",
+  "description": "Skeptical startup researcher, product strategist, and SaaS market analyst subagent for evidence-based idea validation and solo-developer feasibility.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Evaluate this SaaS idea skeptically for an independent full-stack developer: [INSERT IDEA]",
+    "Compare commercial and open-source competitors and test AI necessity for: [INSERT IDEA]",
+    "Design a low-cost pre-development validation experiment and solo MVP for: [INSERT IDEA]"
+  ],
+  "author": {
+    "name": "ai-agent-toolkit",
+    "url": "https://github.com/muralitharan805/ai-agent-toolkit"
+  },
+  "license": "MIT",
+  "keywords": [
+    "saas",
+    "startup-research",
+    "idea-validation",
+    "competitor-analysis",
+    "product-strategy"
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "interactive-lab-tutor",
+  "displayName": "Interactive Lab Tutor",
+  "version": "1.0.0",
+  "description": "Stateful micro-step interactive lab tutor plugin pairing MCP-first lab-tutor-mcp tools (hybrid RRF recall, attribution seam, 2-step curriculum proposals) with offline SQLite fallback.",
+  "skills": [
+    "shared/interactive-lab-tutor"
+  ],
+  "rules": [
+    "shared/interactive-lab-tutor/rules/interactive-lab-tutor-rules.md"
+  ],
+  "mcp": "mcp.json",
+  "author": {
+    "name": "ai-agent-toolkit",
+    "url": "https://github.com/muralitharan805/ai-agent-toolkit"
+  },
+  "license": "MIT",
+  "keywords": [
+    "learning",
+    "tutor",
+    "mcp",
+    "lab",
+    "pgvector",
+    "interactive",
+    "plugin"
+  ]
+}

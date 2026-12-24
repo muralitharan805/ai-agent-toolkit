@@ -1,0 +1,34 @@
+# Production systemd-to-dockerd bridge unit for Compose stacks using tmpfs secrets.
+# Install at: /etc/systemd/system/<app>-compose.service
+#
+# CRITICAL COMPANION RULES:
+# 1. Set `restart: "no"` in Compose (do NOT use `restart: unless-stopped`),
+#    otherwise dockerd races ahead of systemd on reboot before /run/<app>/ exists.
+# 2. Do NOT set `PrivateTmp=true` on this unit: dockerd runs outside the unit's
+#    private mount namespace and cannot bind-mount private tmpfs paths.
+# 3. Prefer Option A (`sops` + `age` 0400 root:root key) for portable multi-VPS setups.
+
+[Unit]
+Description=Docker Compose Stack (<app>) Supervised by systemd
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+UMask=0077
+LimitCORE=0
+
+# Stage decrypted secret atomically into host-visible RAM tmpfs (/run/<app>/).
+# Match APP_UID:APP_GID to the container's non-root USER (e.g., 1000:1000 for node).
+ExecStartPre=/usr/bin/install -d -m 0700 -o 1000 -g 1000 /run/secrets/<app>
+ExecStartPre=/bin/sh -eu -c 'SOPS_AGE_KEY_FILE=/etc/sops/age/prod.txt /usr/local/bin/sops decrypt --input-type dotenv --output-type dotenv /opt/<app>/secrets/prod.enc.env > /run/secrets/<app>/app.env.tmp && chown 1000:1000 /run/secrets/<app>/app.env.tmp && chmod 0400 /run/secrets/<app>/app.env.tmp && mv -f /run/secrets/<app>/app.env.tmp /run/secrets/<app>/app.env'
+
+# Explicit 4-file Compose order (align with compose-architect; never pass --build).
+ExecStart=/usr/bin/docker compose -f /opt/<app>/docker-compose.yml -f /opt/<app>/docker-compose.existing-infra.yml -f /opt/<app>/docker-compose.repo.yml -f /opt/<app>/docker-compose.prod.yml up --detach --no-build --wait --wait-timeout 180
+ExecStop=/usr/bin/docker compose -f /opt/<app>/docker-compose.yml -f /opt/<app>/docker-compose.existing-infra.yml -f /opt/<app>/docker-compose.repo.yml -f /opt/<app>/docker-compose.prod.yml down
+ExecStopPost=/usr/bin/rm -f /run/secrets/<app>/app.env /run/secrets/<app>/app.env.tmp
+
+[Install]
+WantedBy=multi-user.target

@@ -46,11 +46,34 @@ jobs:
 
       - name: Validate representative Agent Skills
         run: |
-          # Smoke-test representative skills from frameworks and shared.
+          # Smoke-test representative skills from frameworks, shared, and internal generators.
           uv run tools/generators/generate-skill/skills/scripts/validate_skill.py \
             frameworks/angular/angular-enterprise-forms/skills
           uv run tools/generators/generate-skill/skills/scripts/validate_skill.py \
             --strict shared/thanglish-mentor-persona/skills
+          uv run tools/generators/generate-skill/skills/scripts/validate_skill.py \
+            --strict tools/generators/generate-plugin/skills
+          uv run tools/generators/generate-skill/skills/scripts/validate_skill.py \
+            --strict tools/generators/generate-hook/skills
+          uv run tools/generators/generate-skill/skills/scripts/validate_skill.py \
+            --strict tools/generators/generate-subagent/skills
+
+      - name: Validate plugins, hooks, subagents, and context budgets
+        run: |
+          for plugin_dir in plugins/*; do
+            [ -f "$plugin_dir/plugin.json" ] || continue
+            python tools/generators/generate-plugin/skills/scripts/validate_plugin.py "$plugin_dir"
+            if [ -f "$plugin_dir/hooks.json" ]; then
+              python tools/generators/generate-hook/skills/scripts/validate_hook.py "$plugin_dir/hooks.json"
+            fi
+            if [ -d "$plugin_dir/agents" ]; then
+              for agent_file in "$plugin_dir"/agents/*.md; do
+                [ -f "$agent_file" ] || continue
+                python tools/generators/generate-subagent/skills/scripts/validate_subagent.py "$agent_file"
+              done
+            fi
+          done
+          python bin/budget_report.py --all-plugins --format table --strict
 
   security-scan:
     name: Gitleaks secret scanning

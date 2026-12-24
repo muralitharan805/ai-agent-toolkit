@@ -1,8 +1,8 @@
 ---
 trigger: model_decision
 description: "Enforces automated linting (ESLint strict), zero-debate formatting (Prettier), strict type safety (no any), pre-commit hooks (Husky/lint-staged), secret scanning (GitLeaks), and Conventional Commits."
-framework_version: "Language-Agnostic"
-last_verified_date: "2026-09-10"
+framework_version: "Language-Agnostic (Husky v9+ / GitLeaks v8.19+)"
+last_verified_date: "2026-12-23"
 ---
 
 # Code Quality, DevEx & Tooling Standards
@@ -95,30 +95,25 @@ module.exports = {
 
 ### 3. Docker Compose v2 One-Command Local Backing Services
 ```yaml
-# ✅ CORRECT: compose.yaml providing reproducible local backing services with health probes
+# ✅ CORRECT: internal Compose network (no wildcard host binds, no hardcoded passwords)
 services:
   postgres:
-    image: postgres:16-alpine
-    container_name: local_postgres
+    image: postgres:17-alpine
     environment:
-      POSTGRES_USER: dev_user
-      POSTGRES_PASSWORD: dev_password
-      POSTGRES_DB: dev_db
-    ports:
-      - "5432:5432"
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      POSTGRES_DB: ${DB_NAME:-dev_db}
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U dev_user -d dev_db"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 3s
       retries: 5
 
   redis:
     image: redis:7-alpine
-    container_name: local_redis
-    ports:
-      - "6379:6379"
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}"]
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping"]
       interval: 5s
       timeout: 3s
       retries: 5

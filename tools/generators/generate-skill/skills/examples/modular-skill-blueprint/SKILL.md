@@ -1,7 +1,11 @@
 ---
 name: modular-skill-blueprint
-description: A reference model skill demonstrating the 4-pillar directory structure (SKILL.md, references, scripts, assets, evals) and 3-tier progressive disclosure. Use as a structural blueprint when generating new skills.
-compatibility: Requires Bash, Python 3.9+, and jq.
+description: A reference model skill demonstrating the 5-pillar directory structure (SKILL.md, references, scripts, assets, evals) and 3-tier progressive disclosure. Use as a structural blueprint when generating new skills.
+compatibility: Requires Bash and Python 3.10+.
+metadata:
+  dependencies: ""
+  framework_version: "Agent Skills Open Standard / Antigravity Skills Docs (2026-12)"
+  last_verified_date: "2026-12-24"
 ---
 
 # Modular Skill Blueprint

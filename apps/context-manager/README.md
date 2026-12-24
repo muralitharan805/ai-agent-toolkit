@@ -72,7 +72,7 @@ since preview require another review. Registrations persist across restarts.
 The service binds only to 127.0.0.1 and checks Host, Origin, and a per-process
 request token. The default launch accepts only the local GUI. Symlink
 destinations are rejected.
-Only consumer bundles are cataloged; toolkit authoring tools remain opt-in via CLI.
+All toolkit categories (including `tools/` and rule-only bundles) are cataloged dynamically in the GUI; CLI `--all` remains scoped to consumer bundles.
 
 ## Use the GUI on SeyaliCraft
 

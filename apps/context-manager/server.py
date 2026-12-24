@@ -20,9 +20,17 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'bin'))
 from toolkit_manifest import validated_rule_path
+from plugin_compiler import PLUGIN_NAME_RE, SEMVER_RE, inspect_plugin
+from budget_report import measure_rule_files
+
+class ConflictError(ValueError):
+    """Raised when attempting to overwrite an existing resource without confirmation."""
+
 
 STATIC = Path(__file__).parent / 'static'
-CONSUMER = ('frameworks', 'infra', 'shared', 'domains')
+ROOT_ORDER = ('frameworks', 'infra', 'shared', 'domains', 'tools')
+NON_CATALOG_ROOTS = frozenset({'apps', 'bin', 'codex', 'dist', 'docs', 'node_modules', 'temp', 'tests', '__pycache__'})
+SKIP_CATALOG_PARTS = frozenset({'examples', 'evals', 'references', 'assets', 'scripts', 'node_modules', '__pycache__'})
 AGENTS = ('codex', 'antigravity', 'claude')
 DEV_PAIR_ORIGINS = ('http://127.0.0.1:4200', 'http://localhost:4200')
 PAIR_ORIGINS = ('https://seyalicraft.com', *DEV_PAIR_ORIGINS)
@@ -93,19 +101,251 @@ def translate_path(path, pairs):
     raise ValueError(f'Unexpected path in global preview: {path}')
 
 
+def catalog_roots():
+    """Discover all non-hidden top-level directories eligible for cataloging."""
+    dirs = [
+        entry.name for entry in ROOT.iterdir()
+        if entry.is_dir() and not entry.is_symlink()
+        and not entry.name.startswith('.') and entry.name not in NON_CATALOG_ROOTS
+    ]
+    ranked = [name for name in ROOT_ORDER if name in dirs]
+    extras = sorted(name for name in dirs if name not in ROOT_ORDER)
+    return ranked + extras
+
+
+def is_catalog_path(path):
+    """Return True if path relative to ROOT avoids hidden and non-bundle folders."""
+    parts = path.relative_to(ROOT).parts
+    return not any(part.startswith('.') or part in SKIP_CATALOG_PARTS for part in parts)
+
+
+def read_frontmatter(text):
+    """Parse optional YAML frontmatter mapping from Markdown content."""
+    if not text.startswith('---'):
+        return {}
+    parts = text.split('---', 2)
+    if len(parts) < 3:
+        return {}
+    meta = yaml.safe_load(parts[1])
+    return meta if isinstance(meta, dict) else {}
+
+
+def build_bundle_entry(bundle, category, rule_files, skill_file=None):
+    """Create a normalized catalog dictionary for a skill or rule-only bundle."""
+    rel = bundle.relative_to(ROOT)
+    subcategory = '/'.join(rel.parts[:-1]) if len(rel.parts) > 2 else ''
+    if skill_file is not None:
+        text = skill_file.read_text()
+        meta = read_frontmatter(text)
+        return dict(
+            id=str(rel), name=meta.get('name', bundle.name),
+            description=meta.get('description', ''), category=category,
+            subcategory=subcategory, rules=len(rule_files),
+            hasSkill=True, content=text,
+        )
+    text = (rule_files[0].read_text() if len(rule_files) == 1 else
+            '\n\n'.join(f'# {rule.name}\n\n{rule.read_text()}' for rule in rule_files))
+    meta = read_frontmatter(rule_files[0].read_text())
+    return dict(
+        id=str(rel), name=meta.get('name', bundle.name),
+        description=meta.get('description', ''), category=category,
+        subcategory=subcategory, rules=len(rule_files),
+        hasSkill=False, content=text,
+    )
+
+
 def catalog():
+    """Discover all skill and rule-only bundles across all toolkit categories."""
     result = []
-    for category in CONSUMER:
-        for file in sorted((ROOT / category).rglob('skills/SKILL.md')):
-            if any(part in ('examples', 'node_modules', '.git') for part in file.relative_to(ROOT).parts):
-                continue
-            text = file.read_text()
-            meta = yaml.safe_load(text.split('---', 2)[1]) if text.startswith('---') else {}
-            bundle = file.parent.parent
-            result.append(dict(id=str(bundle.relative_to(ROOT)), name=meta.get('name', bundle.name),
-                               description=meta.get('description', ''), category=category,
-                               rules=len(list((bundle / 'rules').glob('*.md'))), content=text))
+    for category in catalog_roots():
+        root = ROOT / category
+        bundles = {}
+        for file in sorted(root.rglob('skills/SKILL.md')):
+            if is_catalog_path(file):
+                bundles[file.parent.parent] = file
+        rule_bundles = {}
+        for file in sorted(root.rglob('rules/*.md')):
+            if is_catalog_path(file):
+                rule_bundles.setdefault(file.parent.parent, []).append(file)
+        for bundle in sorted(bundles.keys() | rule_bundles.keys()):
+            skill_file = bundles.get(bundle)
+            rule_files = sorted(rule_bundles.get(bundle, ()))
+            result.append(build_bundle_entry(bundle, category, rule_files, skill_file))
     return result
+
+
+def list_rule_files():
+    """Return all cataloged toolkit rule files for Plugin Builder selection."""
+    rules = []
+    for category in catalog_roots():
+        if category == 'plugins':
+            continue
+        root = ROOT / category
+        for file in sorted(root.rglob('rules/*.md')):
+            if not is_catalog_path(file) or not file.is_file():
+                continue
+            rel = file.relative_to(ROOT).as_posix()
+            bundle = file.parent.parent.relative_to(ROOT).as_posix()
+            meta = read_frontmatter(file.read_text(encoding='utf-8'))
+            rules.append(dict(
+                id=rel,
+                bundle=bundle,
+                name=file.name,
+                category=category,
+                description=str(meta.get('description', '')),
+                bytes=file.stat().st_size,
+            ))
+    return rules
+
+
+def plugins_catalog():
+    """Discover canonical plugins under plugins/*/plugin.json with validation and budget metrics."""
+    plugins_root = ROOT / 'plugins'
+    if not plugins_root.is_dir():
+        return []
+    entries = []
+    for child in sorted(plugins_root.iterdir()):
+        manifest_file = child / 'plugin.json'
+        if not child.is_dir() or child.is_symlink() or not manifest_file.is_file():
+            continue
+        info = inspect_plugin(child, ROOT)
+        manifest = info.get('manifest') if isinstance(info.get('manifest'), dict) else {}
+        rule_paths = [Path(p) for p in info.get('rules', [])]
+        budget = measure_rule_files(rule_paths, f'plugins/{child.name}')
+        skill_names = sorted(info.get('skills', {}).keys())
+        agent_files = sorted(p.stem for p in (child / 'agents').glob('*.md')) if (child / 'agents').is_dir() else []
+        entries.append(dict(
+            id=f'plugins/{child.name}',
+            name=info.get('name', child.name),
+            displayName=str(manifest.get('displayName', child.name)),
+            version=str(manifest.get('version', '1.0.0')),
+            description=str(manifest.get('description', '')),
+            category='plugins',
+            subcategory='plugins',
+            isPlugin=True,
+            hasSkill=False,
+            rules=len(rule_paths),
+            skills=skill_names,
+            ruleSelectors=manifest.get('rules', []) if isinstance(manifest.get('rules'), list) else [],
+            skillSelectors=manifest.get('skills', []) if isinstance(manifest.get('skills'), list) else [],
+            hasMcp=bool(info.get('mcp_file')),
+            hasHooks=bool(info.get('hooks_file')),
+            agents=agent_files,
+            keywords=manifest.get('keywords', []) if isinstance(manifest.get('keywords'), list) else [],
+            valid=bool(info.get('valid')),
+            errors=info.get('errors', []),
+            warnings=info.get('warnings', []),
+            budget=budget,
+            content=manifest_file.read_text(encoding='utf-8'),
+        ))
+    return entries
+
+
+def _load_existing_plugin_manifest(name):
+    """Load existing plugins/<name>/plugin.json if present (non-symlink)."""
+    path = ROOT / 'plugins' / name / 'plugin.json'
+    if not path.is_file() or path.is_symlink():
+        return None
+    loaded = json.loads(path.read_text(encoding='utf-8'))
+    return loaded if isinstance(loaded, dict) else None
+
+
+def build_plugin_manifest(data, existing=None):
+    """Validate and construct a canonical selector-based plugin.json payload.
+
+    When updating an existing plugin, preserves metadata fields not edited by the
+    form (`hooks`, `mcp`, `logo`, `suggestedPrompts`, `homepage`, `repository`,
+    `disabled`, `author`, `license`) so updates never drop them silently.
+    """
+    if not isinstance(data, dict):
+        raise ValueError('Plugin payload must be a JSON object')
+    name = str(data.get('name', '')).strip()
+    if not PLUGIN_NAME_RE.fullmatch(name):
+        raise ValueError('Plugin name must be lowercase kebab-case (e.g. my-docker-ops)')
+    version = str(data.get('version', '1.0.0')).strip() or '1.0.0'
+    if not SEMVER_RE.fullmatch(version):
+        raise ValueError('Version must follow semantic versioning (e.g. 1.0.0)')
+    display_name = str(data.get('displayName', '')).strip() or name.replace('-', ' ').title()
+    description = str(data.get('description', '')).strip()
+    if not description:
+        raise ValueError('Enter a short plugin description')
+    raw_skills = data.get('skills', [])
+    raw_rules = data.get('rules', [])
+    if not isinstance(raw_skills, list) or not isinstance(raw_rules, list):
+        raise ValueError('Skills and rules must be lists of selectors')
+    skills = list(dict.fromkeys(str(item).strip() for item in raw_skills if str(item).strip()))
+    rules = list(dict.fromkeys(str(item).strip() for item in raw_rules if str(item).strip()))
+    has_existing_extras = isinstance(existing, dict) and any(
+        existing.get(k) for k in ('mcp', 'hooks')
+    )
+    if not skills and not rules and not has_existing_extras:
+        raise ValueError('Select at least one skill or rule to build a plugin')
+    raw_keywords = data.get('keywords', [])
+    keywords = (
+        [str(item).strip() for item in raw_keywords if str(item).strip()]
+        if isinstance(raw_keywords, list)
+        else [part.strip() for part in str(raw_keywords).split(',') if part.strip()]
+    )
+    manifest = dict(existing) if isinstance(existing, dict) else {}
+    manifest.update({
+        '$schema': manifest.get('$schema', 'https://antigravity.google/schemas/v1/plugin.json'),
+        'name': name,
+        'displayName': display_name,
+        'version': version,
+        'description': description,
+        'skills': skills,
+        'rules': rules,
+        'author': manifest.get('author', {
+            'name': 'ai-agent-toolkit',
+            'url': 'https://github.com/muralitharan805/ai-agent-toolkit',
+        }),
+        'license': manifest.get('license', 'MIT'),
+        'keywords': keywords or manifest.get('keywords') or ['toolkit', 'plugin'],
+    })
+    return name, manifest
+
+
+def stage_and_inspect_plugin(data):
+    """Validate candidate plugin payload inside a temp directory without writing to plugins/."""
+    raw_name = str(data.get('name', '')).strip() if isinstance(data, dict) else ''
+    existing = _load_existing_plugin_manifest(raw_name) if PLUGIN_NAME_RE.fullmatch(raw_name) else None
+    name, manifest = build_plugin_manifest(data, existing=existing)
+    target_dir = ROOT / 'plugins' / name
+    with tempfile.TemporaryDirectory(prefix='plugin-preview-') as work:
+        staged = Path(work) / name
+        staged.mkdir(parents=True, exist_ok=True)
+        # Preserve optional companion files (mcp/hooks/agents/scripts) during validation preview.
+        if target_dir.is_dir() and not target_dir.is_symlink():
+            for extra in ('mcp.json', 'mcp_config.json', '.mcp.json', 'hooks.json', 'README.md', 'LICENSE'):
+                src_file = target_dir / extra
+                if src_file.is_file() and not src_file.is_symlink():
+                    (staged / extra).write_bytes(src_file.read_bytes())
+        (staged / 'plugin.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
+        info = inspect_plugin(staged, ROOT)
+    rule_paths = [Path(p) for p in info.get('rules', [])]
+    budget = measure_rule_files(rule_paths, f'plugins/{name}')
+    errors = list(info.get('errors', [])) + list(budget.get('errors', []))
+    warnings = list(info.get('warnings', [])) + list(budget.get('warnings', []))
+    old_skills = existing.get('skills', []) if isinstance(existing, dict) and isinstance(existing.get('skills'), list) else []
+    old_rules = existing.get('rules', []) if isinstance(existing, dict) and isinstance(existing.get('rules'), list) else []
+    new_skills = manifest.get('skills', [])
+    new_rules = manifest.get('rules', [])
+    return dict(
+        name=name,
+        exists=target_dir.exists(),
+        valid=len(errors) == 0,
+        errors=errors,
+        warnings=warnings,
+        manifest=manifest,
+        manifestJson=json.dumps(manifest, indent=2) + '\n',
+        skills=sorted(info.get('skills', {}).keys()),
+        rules=[Path(p).relative_to(ROOT).as_posix() for p in rule_paths if Path(p).is_relative_to(ROOT)],
+        addedSkills=[s for s in new_skills if s not in old_skills],
+        removedSkills=[s for s in old_skills if s not in new_skills],
+        addedRules=[r for r in new_rules if r not in old_rules],
+        removedRules=[r for r in old_rules if r not in new_rules],
+        budget=budget,
+    )
 
 
 def snapshot(project, tool):
@@ -114,11 +354,20 @@ def snapshot(project, tool):
         raise ValueError('Project moved or became a symlink. Register its current location.')
     if tool == 'claude':
         root = project / '.claude'
-        files = global_snapshot(dict(trees=[str(root / 'skills')],
-                                     files=[str(root / '.toolkit-manifest.json')]))
+        files = global_snapshot(dict(
+            trees=[str(root / 'skills'), str(root / 'plugins')],
+            files=[
+                str(root / '.toolkit-manifest.json'),
+                str(project / 'CLAUDE.md'),
+                str(project / 'CLAUDE.md.bak'),
+            ],
+        ))
         return {str(Path(path).relative_to(project)): contents for path, contents in files.items()}
     files = {}
-    for name in ('.agents', 'AGENTS.md', 'AGENTS.md.bak', 'AGENTS.override.md'):
+    names = ('.agents', '.codex', 'AGENTS.md', 'AGENTS.md.bak', 'AGENTS.override.md') if tool == 'codex' else (
+        '.agents', 'AGENTS.md', 'AGENTS.md.bak', 'AGENTS.override.md',
+    )
+    for name in names:
         base = project / name
         if base.is_symlink():
             raise ValueError(f'Symlink destination is not supported: {name}')
@@ -269,6 +518,8 @@ class Manager:
         bundle = next((item for item in catalog() if item['id'] == selector), None)
         if bundle is None:
             raise ValueError('Select a catalog bundle')
+        if not bundle.get('hasSkill', True):
+            raise ValueError('Skill ZIP export requires a SKILL.md bundle')
         if not isinstance(bundle['name'], str) or not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*', bundle['name']):
             raise ValueError('This bundle needs a valid skill name before it can be exported')
         source_digest(selector)
@@ -286,6 +537,48 @@ class Manager:
             command.append('--clean')
         return context_command(command)
 
+    def list_plugins(self, _data=None):
+        return dict(plugins=plugins_catalog(), rulesCatalog=list_rule_files())
+
+    def preview_plugin(self, data):
+        return stage_and_inspect_plugin(data)
+
+    def create_plugin(self, data):
+        preview = stage_and_inspect_plugin(data)
+        if not preview['valid']:
+            raise ValueError('; '.join(preview['errors']) or 'Plugin validation failed')
+        plugins_root = ROOT / 'plugins'
+        if plugins_root.is_symlink():
+            raise ValueError('Symlink plugins root is not supported')
+        plugins_root.mkdir(parents=True, exist_ok=True)
+        target_dir = plugins_root / preview['name']
+        if target_dir.is_symlink():
+            raise ValueError('Symlink plugin directory is not supported')
+        resolved_target = target_dir.resolve(strict=False)
+        if not resolved_target.is_relative_to(plugins_root.resolve()):
+            raise ValueError('Plugin path escapes toolkit plugins directory')
+        overwrite = bool(data.get('overwrite', False))
+        if target_dir.exists() and not overwrite:
+            raise ConflictError(f"Plugin '{preview['name']}' already exists. Enable overwrite to update it.")
+        target_dir.mkdir(parents=True, exist_ok=True)
+        manifest_path = target_dir / 'plugin.json'
+        if manifest_path.is_symlink():
+            raise ValueError('Symlink plugin.json is not supported')
+        temp_fd, temp_name = tempfile.mkstemp(prefix='.plugin.', suffix='.tmp', dir=target_dir)
+        try:
+            with os.fdopen(temp_fd, 'w', encoding='utf-8') as handle:
+                handle.write(preview['manifestJson'])
+            os.chmod(temp_name, 0o644)
+            os.replace(temp_name, manifest_path)
+        except Exception:
+            try:
+                os.unlink(temp_name)
+            except FileNotFoundError:
+                pass
+            raise
+        created = next((p for p in plugins_catalog() if p['name'] == preview['name']), None)
+        return dict(status='saved', plugin=created, plugins=plugins_catalog())
+
     def preview(self, data):
         operation = data.get('operation', 'sync')
         if operation not in ('sync', 'remove'):
@@ -300,15 +593,35 @@ class Manager:
         if tool not in AGENTS:
             raise ValueError('Unsupported agent')
         selector = data['selector']
-        if selector not in {c['id'] for c in catalog()}:
-            raise ValueError('Select a catalog bundle')
+        valid_ids = {c['id'] for c in catalog()} | {p['id'] for p in plugins_catalog()}
+        if selector not in valid_ids:
+            raise ValueError('Select a catalog bundle or plugin')
         target = Path(project['path'])
         before = snapshot(target, tool)
         if remove:
-            root = Path('.claude' if tool == 'claude' else '.agents')
-            names = ('skills',) if tool == 'claude' else ('skills', 'rules', 'workflows', 'plugins')
-            validate_cleanup_targets(before, [root / name for name in names],
-                                     {root / '.toolkit-manifest.json'}, [selector])
+            if tool == 'claude':
+                validate_cleanup_targets(
+                    before,
+                    [Path('.claude/skills'), Path('.claude/plugins')],
+                    {Path('.claude/.toolkit-manifest.json')},
+                    [selector],
+                )
+            elif tool == 'codex':
+                validate_cleanup_targets(
+                    before,
+                    [Path('.agents/skills'), Path('.agents/rules'), Path('.agents/workflows'),
+                     Path('.agents/plugins'), Path('.codex/plugins')],
+                    {Path('.agents/.toolkit-manifest.json'), Path('.codex/.toolkit-manifest.json')},
+                    [selector],
+                )
+            else:
+                root = Path('.agents')
+                validate_cleanup_targets(
+                    before,
+                    [root / name for name in ('skills', 'rules', 'workflows', 'plugins')],
+                    {root / '.toolkit-manifest.json'},
+                    [selector],
+                )
         source = sync_source_digest([selector], before)
         with tempfile.TemporaryDirectory(prefix='context-preview-') as work:
             dest = Path(work)
@@ -329,8 +642,9 @@ class Manager:
         all_installed = data.get('allInstalled', False)
         if not isinstance(all_installed, bool) or (all_installed and (not remove or selector is not None)):
             raise ValueError('Choose either all installed global context or one bundle to remove')
-        if selector is not None and selector not in {c['id'] for c in catalog()}:
-            raise ValueError('Select a catalog bundle')
+        valid_ids = {c['id'] for c in catalog()} | {p['id'] for p in plugins_catalog()}
+        if selector is not None and selector not in valid_ids:
+            raise ValueError('Select a catalog bundle or plugin')
         selectors = [] if all_installed else layout['defaults'] if selector is None else [selector]
         command = ['-g', '--tool', tool]
         if remove:
@@ -435,12 +749,15 @@ class Handler(BaseHTTPRequestHandler):
     def bootstrap(self, token):
         with self.server.manager.lock:
             data = dict(token=token, projects=list(self.server.manager.projects),
-                        catalog=catalog(), globalSync={tool: global_layout(tool) for tool in AGENTS})
+                        catalog=catalog(), plugins=plugins_catalog(),
+                        rulesCatalog=list_rule_files(),
+                        globalSync={tool: global_layout(tool) for tool in AGENTS})
         return self.send(200, data)
 
     def do_OPTIONS(self):
         paths = ('/api/bootstrap', '/api/directories', '/api/projects', '/api/installed',
-                 '/api/preview', '/api/sync', '/api/export-zip')
+                 '/api/preview', '/api/sync', '/api/export-zip',
+                 '/api/plugins', '/api/plugins/preview', '/api/plugins/create')
         origin = self.hosted_origin()
         if (not self.trusted() or not origin or self.path not in paths
                 or self.headers.get('Access-Control-Request-Method') != 'POST'):
@@ -492,12 +809,17 @@ class Handler(BaseHTTPRequestHandler):
                 '/api/installed': 'installed',
                 '/api/preview': 'preview',
                 '/api/sync': 'sync',
+                '/api/plugins': 'list_plugins',
+                '/api/plugins/preview': 'preview_plugin',
+                '/api/plugins/create': 'create_plugin',
             }.get(self.path)
             if not action:
                 return self.send(404, dict(error='Not found'))
             with self.server.manager.lock:
                 result = getattr(self.server.manager, action)(data)
             self.send(200, result)
+        except ConflictError as error:
+            self.send(409, dict(error=str(error)))
         except (ValueError, KeyError, StopIteration, OSError, subprocess.TimeoutExpired) as error:
             self.send(400, dict(error=str(error) or 'Invalid selection'))
 

@@ -1,0 +1,39 @@
+{
+  "skill_name": "generate-prompt",
+  "evals": [
+    {
+      "id": 1,
+      "name": "Zero-Noise XML Prompt Assembly",
+      "prompt": "Optimize this prompt: 'review my Express JWT auth middleware for timing attacks and fix it without adding packages.'",
+      "expected_output": "Returns only a standalone XML-structured prompt block with role, task, constraints, and output_format, and zero conversational intro/outro.",
+      "assertions": [
+        "Outputs only the final optimized prompt inside a markdown code block with zero preamble or postscript",
+        "Uses pragmatic XML structural tags without forcing unused sections",
+        "Preserves the constraint to avoid external dependencies"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "Flipped Interaction on Ambiguous Prompt",
+      "prompt": "generate-prompt: write a prompt for my app.",
+      "expected_output": "Recognizes critical missing context and asks 1-3 concise bulleted clarifying questions before emitting a prompt.",
+      "assertions": [
+        "Does not hallucinate app stack or requirements",
+        "Asks 1-3 concise bulleted clarifying questions"
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "Thanglish Language Matching in Latin Script",
+      "prompt": "generate-prompt: Angular signals migration-ku oru code review prompt create pannu.",
+      "expected_output": "Produces a clean XML-structured prompt keeping technical terms in English and matching Thanglish in Latin script exclusively (zero Tamil Unicode characters).",
+      "assertions": [
+        "Matches Thanglish in Latin script exclusively without Tamil Unicode script",
+        "Keeps technical terms like Signals and OnPush in standard English"
+      ],
+      "files": []
+    }
+  ]
+}

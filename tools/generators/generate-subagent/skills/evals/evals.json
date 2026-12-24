@@ -1,0 +1,84 @@
+{
+  "skill_name": "generate-subagent",
+  "evals": [
+    {
+      "id": 1,
+      "name": "Least-Privilege Read-Only Security Auditor",
+      "prompt": "Create a read-only security-auditor subagent for auditing Docker and MCP configs.",
+      "expected_output": "Creates agents/security-auditor.md with kebab-case name matching stem, tools restricted to read_file and send_message, mainAgent: false, subagent: true, and structured severity output format.",
+      "assertions": [
+        "Matches frontmatter name to filename stem",
+        "Restricts tools allowlist to non-mutating read_file and send_message",
+        "Sets mainAgent: false and passes validate_subagent.py --strict"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "Validator Flags Name Mismatch and Missing Description",
+      "prompt": "Validate a subagent file whose frontmatter name does not match its filename stem or lacks a description.",
+      "expected_output": "Returns exit code 1 with structured JSON error entries for name mismatch and missing description.",
+      "assertions": [
+        "Rejects frontmatter name differing from filename stem",
+        "Rejects missing or overly short description",
+        "Returns non-zero exit code"
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "Warns on Over-Privileged Reviewer",
+      "prompt": "Validate a subagent described as a read-only reviewer that also grants write_file.",
+      "expected_output": "Emits a warning highlighting mutating tools granted to a read-only reviewer subagent.",
+      "assertions": [
+        "Detects mutating tools inside a read-only/reviewer/auditor subagent",
+        "Includes warning message in JSON output"
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "Supports Directory Agent Layout",
+      "prompt": "Create a custom subagent at .agents/agents/pr-reviewer/agent.md and validate it.",
+      "expected_output": "Accepts agents/pr-reviewer/agent.md when frontmatter name is pr-reviewer (matching parent directory name).",
+      "assertions": [
+        "Matches frontmatter name against parent folder name when filename is agent.md",
+        "Passes validate_subagent.py --strict with exit code 0"
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "name": "Flags excludeDefaultComponents Missing send_message",
+      "prompt": "Validate a subagent with excludeDefaultComponents: true and subagent: true that only lists read_file in tools.",
+      "expected_output": "Warns that excludeDefaultComponents: true omits auto-provisioned send_message so the subagent cannot reply to its parent.",
+      "assertions": [
+        "Warns about missing send_message when excludeDefaultComponents is true and subagent is not false",
+        "Fails with exit code 1 under --strict"
+      ],
+      "files": []
+    },
+    {
+      "id": 6,
+      "name": "Validates Enum Fields and Common Tool Typos",
+      "prompt": "Validate a subagent with model: turbo, commandExecutionPolicy: yolo, and tools: [readFile].",
+      "expected_output": "Rejects invalid model and commandExecutionPolicy enums and warns that readFile may be a misspelled tool name that causes the subagent to hang.",
+      "assertions": [
+        "Rejects invalid model and commandExecutionPolicy values",
+        "Warns about misspelled tool name risk referencing hang behavior"
+      ],
+      "files": []
+    },
+    {
+      "id": 7,
+      "name": "Chooses Built-in or Orchestrator Over Custom Subagent",
+      "prompt": "Should I write a custom subagent to parallelize linting fixes across 15 packages?",
+      "expected_output": "Recommends /swarm (or /run-workflow) instead of creating a redundant custom subagent, explaining when custom agents vs /boost vs /swarm vs /teamwork apply.",
+      "assertions": [
+        "Mentions /swarm or /run-workflow as better fit for broad parallel package tasks",
+        "Explains built-in subagents and multi-agent orchestrator boundaries"
+      ],
+      "files": []
+    }
+  ]
+}

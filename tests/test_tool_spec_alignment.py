@@ -151,16 +151,20 @@ class ToolSpecAlignmentTests(unittest.TestCase):
             self.assertFalse(report["gemini_md_valid"])
             self.assertGreater(report["gemini_md_byte_count"], 24_000)
 
-    def test_current_tools_keep_the_existing_seven_skill_names(self):
+    def test_current_tools_keep_the_expected_generator_skill_names(self):
         generators = ROOT / "tools" / "generators"
         expected = {
             "audit-agent-toolkit",
             "consolidate-agent-toolkit",
             "eval-skill",
             "generate-agent-suite",
+            "generate-hook",
+            "generate-plugin",
             "generate-prompt",
             "generate-rule",
+            "generate-sidecar",
             "generate-skill",
+            "generate-subagent",
         }
         actual = {directory.name for directory in generators.iterdir() if directory.is_dir()}
         self.assertEqual(actual, expected)

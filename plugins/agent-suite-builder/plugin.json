@@ -1,0 +1,40 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "agent-suite-builder",
+  "displayName": "Agent Suite Builder",
+  "version": "1.0.0",
+  "description": "Orchestrates authoring and strict validation of Skills, Rules, Subagents, Hooks, Sidecars, and canonical Plugins inside ai-agent-toolkit.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Design and scaffold a suite for this feature inside ai-agent-toolkit",
+    "Add a read-only auditor subagent and PreToolUse safety hook bundled as a plugin",
+    "Validate our toolkit suite strictly and give me the exact context.sh sync command"
+  ],
+  "skills": [
+    "tools/generators/generate-agent-suite",
+    "tools/generators/generate-skill",
+    "tools/generators/generate-rule",
+    "tools/generators/generate-subagent",
+    "tools/generators/generate-hook",
+    "tools/generators/generate-sidecar",
+    "tools/generators/generate-plugin",
+    "tools/generators/eval-skill",
+    "tools/generators/consolidate-agent-toolkit",
+    "tools/generators/audit-agent-toolkit"
+  ],
+  "author": {
+    "name": "ai-agent-toolkit",
+    "url": "https://github.com/muralitharan805/ai-agent-toolkit"
+  },
+  "license": "MIT",
+  "keywords": [
+    "toolkit",
+    "orchestrator",
+    "generators",
+    "skills",
+    "rules",
+    "subagents",
+    "hooks",
+    "sidecars"
+  ]
+}

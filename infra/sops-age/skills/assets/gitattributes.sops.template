@@ -1,0 +1,20 @@
+# Git attributes for SOPS + age repositories.
+# Copy/merge into repository root `.gitattributes`.
+#
+# Purpose:
+# 1. Force Unix LF endings so Windows CRLF conversion never breaks SOPS MAC checks.
+# 2. Force binary merge so Git never injects conflict markers (`<<<<<<< HEAD`) into ciphertext.
+# 3. Treat raw key artifacts as binary to prevent CRLF mangling and accidental diff output.
+#
+# SECURITY NOTE: Do NOT configure `textconv` auto-decrypt diff helpers by default;
+# they can accidentally print plaintext secrets into shared terminals or CI logs.
+
+*.enc.env text eol=lf merge=binary
+*.enc.yaml text eol=lf merge=binary
+*.enc.yml text eol=lf merge=binary
+*.enc.json text eol=lf merge=binary
+
+*.age binary
+*.agekey binary
+*.key binary
+*.pem binary

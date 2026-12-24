@@ -1,0 +1,126 @@
+{
+  "skill_name": "sops-age",
+  "evals": [
+    {
+      "id": 1,
+      "name": "Zero Plaintext Secrets, Passphrase Dev Key & Separate Env Keys",
+      "prompt": "Bootstrap sops + age for a repository with dev, staging, and prod secrets.",
+      "expected_output": "Creates separate age keypairs per env (passphrase-wrapped dev key with early -y extract, /dev/null test, and chmod 0600) plus an offline recovery key, keeps keys outside AI workspaces, puts only age1... public keys in .sops.yaml, adds .gitattributes (eol=lf merge=binary), and blocks plaintext .env and *keys*.txt in .gitignore while allowing *.enc.env and .env.example.",
+      "assertions": [
+        "Generates distinct age keypairs per environment plus an offline recovery recipient in every prod rule",
+        "Documents passphrase-wrapping the dev key with chmod 0600 fix and keeping private keys outside AI workspaces",
+        "Configures .gitattributes with eol=lf merge=binary on *.enc.* and binary on key files",
+        "Blocks plaintext .env and private key files in .gitignore while tracking encrypted *.enc.env files"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "Local Dev exec-file FIFO vs exec-env & /proc/environ Reality",
+      "prompt": "Run a Node.js app locally on bare-metal Linux using encrypted secrets (both a PEM cert and dotenv config) without leaking secrets to disk or child processes.",
+      "expected_output": "Uses sops exec-file (default FIFO kernel pipe) for file/cert secrets, explains TMPDIR=/dev/shm exception for --no-fifo, uses sops exec-env only for flat strings while noting delete process.env.KEY does not clear /proc/<pid>/environ, and avoids inline env SECRET=val history leaks.",
+      "assertions": [
+        "Prefers sops exec-file (FIFO default) for file/cert secrets to prevent child printenv and /proc/<pid>/environ leaks",
+        "Uses SOPS_AGE_KEY_FILE explicitly and keeps dev key outside the repository",
+        "Explains that delete process.env.KEY does not remove entries from kernel /proc/<pid>/environ"
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "Bare-Metal VPS systemd Option A vs Option B & Hardening Drop-In",
+      "prompt": "Deploy a service on bare-metal Ubuntu using systemd with unattended reboot decryption from secrets/prod.enc.env (or systemd-creds) without a TPM chip.",
+      "expected_output": "Explains Option A (0400 root:root age key, 0640 root:<svc> ciphertext, RuntimeDirectoryMode=0750 root:<svc> or 0700 <svc>:<svc>, never 0700 root:<svc>) vs Option B (systemd-creds --with-key=host --name=..., LoadCredentialEncrypted=, rebuild lock-in, unprivileged LXC silent unset caveat), prefers SECRET_FILE_PATH= over EnvironmentFile=, applies full 10-hardening.conf drop-in with LimitCORE=0 and scoped CapabilityBoundingSet=.",
+      "assertions": [
+        "Locks Option A prod private key to 0400 root:root and avoids 0700 root:<svc> directory lockout bug",
+        "Covers Option B systemd-creds --with-key=host with mandatory --name= binding and unprivileged LXC caveat",
+        "Applies LimitCORE=0 and full systemd hardening drop-in noting CapabilityBoundingSet differences between Option A and B"
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "Docker Compose v2 Host-Side Decrypt, systemd Bridge & restart: no",
+      "prompt": "Wire sops + age encrypted secrets into a production Docker Compose v2 deployment for a non-root NestJS container (UID 1000) so it survives VPS reboots safely.",
+      "expected_output": "Decrypts atomically on the host into /run/secrets/<app>/app.env (tmpfs, 1000:1000, 0400), mounts read-only via Compose secrets:, supervises via Type=oneshot + RemainAfterExit=yes systemd unit (no PrivateTmp=true, ExecStopPost=rm -f), sets restart: \"no\" in Compose to avoid reboot race, hardens container (read_only, tmpfs noexec,nosuid,nodev, cap_drop ALL, no-new-privileges, pids_limit: 64), and forbids docker.sock:ro.",
+      "assertions": [
+        "Uses host-side decrypt into /run/secrets/* (0400, UID 1000) with restart: \"no\" and systemd Type=oneshot bridge (no PrivateTmp=true)",
+        "Hardens container with read_only, tmpfs noexec/nosuid/nodev, cap_drop ALL, no-new-privileges, and pids_limit",
+        "Explicitly warns that mounting /var/run/docker.sock:ro still enables host-root HTTP API takeover"
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "name": "BuildKit Secret Mounts & Detached sops exec-file Trap",
+      "prompt": "Pass a private npm registry token during docker build and run the resulting container detached with sops-managed runtime secrets.",
+      "expected_output": "Uses BuildKit RUN --mount=type=secret,id=npm_token with foreground sops exec-file --no-fifo for docker build, never uses ARG/ENV/COPY, and warns never to wrap docker run --detach in sops exec-file or exec-env (FIFO hang, --no-fifo race delete, inspect leak).",
+      "assertions": [
+        "Uses BuildKit --mount=type=secret with foreground sops exec-file --no-fifo for build-time credentials",
+        "Never passes build tokens or AGE-SECRET-KEY via Dockerfile ARG, ENV, or COPY",
+        "Explains why wrapping docker run --detach inside sops exec-file or exec-env fails or leaks"
+      ],
+      "files": []
+    },
+    {
+      "id": 6,
+      "name": "Native /run/secrets/* Loader vs Universal POSIX *_FILE Wrapper",
+      "prompt": "Read database and API secrets safely in both a new NestJS service and a legacy container that only reads environment variables without leaking values to docker inspect.",
+      "expected_output": "Prefers native file reading + strict Zod validation (zero any) for new apps, and uses a POSIX *_FILE entrypoint wrapper (mutual exclusion, unreadable/empty fail-fast, allowlist, unset *_FILE, exec \"$@\" for PID 1 SIGTERM) for legacy/3rd-party containers while noting residual /proc/1/environ trade-off.",
+      "assertions": [
+        "Prefers reading /run/secrets/* directly in new apps (strict Zod, zero any, no secret logging)",
+        "Provides POSIX *_FILE wrapper with mutual exclusion, allowlist, fail-fast checks, unset *_FILE, and exec \"$@\"",
+        "Notes that PID 1 still holds exported wrapper values inside /proc/1/environ"
+      ],
+      "files": []
+    },
+    {
+      "id": 7,
+      "name": "GitLeaks Companion Integration Without Disabling Secret Scanning",
+      "prompt": "Stop GitLeaks pre-commit false positives on secrets/prod.enc.env while still blocking leaked AGE-SECRET-KEY private keys, disguised plaintext files, and CRLF corruption.",
+      "expected_output": "Reuses shared/code-quality-and-devex for Husky/GitLeaks hooks, keeps useDefault = true, blocks AGE-SECRET-KEY-, scopes allowlist strictly to ENC[AES256_GCM,...], adds .gitattributes (eol=lf merge=binary, no textconv), notes staged Index blob checks (git show :<path>) and clone-day hook CI backstop.",
+      "assertions": [
+        "Reuses shared/code-quality-and-devex and keeps useDefault = true with strict AGE-SECRET-KEY- rule",
+        "Never blanket-allowlists .env.* files and scopes allowlist to ENC[AES256_GCM,...] tokens only",
+        "Mentions .gitattributes (eol=lf merge=binary) and CI backstop for the clone-day local hook blind spot"
+      ],
+      "files": []
+    },
+    {
+      "id": 8,
+      "name": "Atomic Ciphertext Rotation & Shell Truncation Safety",
+      "prompt": "Rotate secrets/prod.enc.env on a running VPS without risking a 0-byte wiped file or loose permissions.",
+      "expected_output": "Follows the 5-step atomic rotation checklist (backup .bak preserving mode/owner, stage sibling .new avoiding shell > onto live target, validate decrypt/line count, chown/chmod 0640, atomic mv -f, restart & verify tokenLen=/health + cold reboot test).",
+      "assertions": [
+        "Warns that shell > redirection truncates an existing live target to 0 bytes before sops/age executes",
+        "Uses backup (.bak), sibling .new staging, chmod/chown before swap, and atomic mv -f",
+        "Verifies rotation via non-secret metadata (tokenLen=/keyCount=/health) without logging raw values"
+      ],
+      "files": []
+    },
+    {
+      "id": 9,
+      "name": "Compromised Key Revocation Order & History Purge",
+      "prompt": "A production age private key was accidentally exposed on a former laptop. How do we revoke it?",
+      "expected_output": "Explains sops updatekeys alone does NOT revoke exposed secret values; rotates upstream provider credentials first, generates replacement age keypair, updates .sops.yaml, edits encrypted values, runs sops updatekeys and sops rotate --in-place, updates VPS 0400 root:root key, re-decrypts, restarts services, and purges leaked Git history via git-filter-repo if pushed.",
+      "assertions": [
+        "Explicitly states sops updatekeys alone does not revoke already-exposed credentials",
+        "Rotates upstream secret values before re-wrapping keys and running sops rotate --in-place",
+        "Updates VPS runtime key file (0400 root:root), restarts services, and notes git-filter-repo if plaintext hit Git"
+      ],
+      "files": []
+    },
+    {
+      "id": 10,
+      "name": "First-Time Encrypt --filename-override, .enc.env & Sudo HOME Pitfall",
+      "prompt": "Encrypt secrets/.env.plain for the first time into secrets/prod.enc.env and automate decrypt via sudo on Linux.",
+      "expected_output": "Uses the .enc.env suffix (avoiding .env.enc which breaks sops exec-env), passes --filename-override secrets/prod.enc.env plus --input-type dotenv --output-type dotenv, writes to .new then swaps via mv -f, deletes secrets/.env.plain after verifying decrypt, and passes SOPS_AGE_KEY_FILE explicitly for sudo.",
+      "assertions": [
+        "Uses .enc.env suffix and passes --filename-override secrets/prod.enc.env with dotenv input/output flags",
+        "Deletes plaintext staging file only after verifying decrypt succeeds",
+        "Sets SOPS_AGE_KEY_FILE explicitly to handle sudo $HOME reset"
+      ],
+      "files": []
+    }
+  ]
+}
