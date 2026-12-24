@@ -10,9 +10,18 @@ commandExecutionPolicy: sandbox
 tools:
   - read_file
   - send_message
+# excludeDefaultComponents: false # If true, keep send_message in tools: to reply to parent
+# skills:
+#   - skills/review-checklist
+# rules:
+#   - //AGENTS.md
+# mcpServers: []
+# Documented in Build Plugins guide (default true); set inheritMcp: false on isolated auditors:
 inheritMcp: false
 inheritCustomizations: true
 ---
+
+<!-- Copy to agents/<name>.md (or agents/<name>/agent.md) and update `name` to match `<name>`. -->
 
 # System Prompt
 

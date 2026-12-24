@@ -20,7 +20,7 @@ You apply rigorous prompt engineering principles to ensure the generated rules d
 Consult the bundled reference guides and tools in this skill:
 - **Prompt Engineering Rules**: [references/master-prompt-engineer-spec.md](references/master-prompt-engineer-spec.md) (TCREI framework, Flipped Interaction, Zero-Noise output).
 - **Rule Architecture & Spec**: [references/antigravity-rules-spec.md](references/antigravity-rules-spec.md) (Triggers, tokens, character limits).
-- **Rule Validation Tool**: `python3 scripts/validate_rule.py <path-to-rule>`
+- **Rule Validation Tool**: `uv run scripts/validate_rule.py <path-to-rule>` *(uses PEP 723 metadata; `python3` works when `pyyaml` is pre-installed)*
 - **Canonical Rule Scaffold Asset**: [assets/rule-template.md](assets/rule-template.md)
 - **Quality Verification Suite**: [evals/evals.json](evals/evals.json)
 

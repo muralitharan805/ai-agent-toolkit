@@ -25,7 +25,7 @@ Consult the bundled reference guides and tools in this skill:
 - **Script & Tool Design**: [references/script-and-tool-design.md](references/script-and-tool-design.md) (PEP 723, stdout JSON, stderr diagnostics).
 - **Best Practices & Traps**: [references/best-practices-and-gotchas.md](references/best-practices-and-gotchas.md) (Context economy, `## Gotchas`, defaults over menus).
 - **Automated Testing Suite**: [references/evaluating-and-testing-skills.md](references/evaluating-and-testing-skills.md) (Evals schema, assertions).
-- **Validation Engine Tool**: `python3 scripts/validate_skill.py <path-to-skill>`
+- **Validation Engine Tool**: `uv run scripts/validate_skill.py <path-to-skill>` *(uses PEP 723 metadata; `python3` works when `pyyaml` is pre-installed)*
 - **Live Reference Blueprint**: [examples/modular-skill-blueprint/](examples/modular-skill-blueprint/)
 
 ---
@@ -52,7 +52,7 @@ Identify the skill archetype to generate:
 
 Apply Antigravity skill runtime & discovery controls:
 - **Negative Triggers**: Add a concise `"Don't use for..."` sentence naming the right sibling skill in `description` to prevent over-triggering.
-- **`disable-slash-command`**: Set `disable-slash-command: true` only for internal/helper skills that should stay discoverable autonomously without cluttering the `/` menu.
+- **`disable-slash-command` / `disable-model-invocation`**: Set `disable-slash-command: true` for autonomous-only helpers hidden from `/`; set `disable-model-invocation: true` for slash-only procedures that should not auto-trigger.
 - **Size & Token Budgets**: Keep `SKILL.md` under **500 lines** (toolkit policy), body under **24,000 UTF-8 bytes** (preloaded body truncation ceiling), file under **800 lines / 46,080 bytes** (per-read ceiling), and `description` concise (shared **20,000-token** customization pool with subagents, workflows, and MCP tools).
 - **Adjacent Primitives**: If the task needs hard negative constraints, delegate to `generate-rule`; deterministic execution gates → `generate-hook`; isolated read-only reviewer → `generate-subagent`; multi-component toggleable bundle → `generate-plugin`.
 

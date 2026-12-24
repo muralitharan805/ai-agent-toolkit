@@ -1,89 +1,75 @@
-# Suite Architect Decision Framework & Domain Scoping Rubric
+# Suite Architect Decision Framework (6-Primitive Orchestrator)
 
-## 1. Overview
-The `generate-agent-suite` skill is the **Master Orchestrator** in `ai-agent-toolkit`. It serves as the primary intelligence layer that ingests user requests (in English, Tamil, or Thanglish), analyzes technical context, determines whether the request requires an **Agent Skill**, an **Antigravity Rule**, or **Both**, and coordinates the execution using the specialized generator engines.
+> Verified against official Antigravity customization docs on 2026-12-24. All generated artifacts are authored inside `ai-agent-toolkit` and deployed via `bin/context.sh`.
 
-```mermaid
-graph TD
-    A["User Scenario / Request<br/>(English, Tamil, Thanglish)"] --> B["1. Toolkit Workspace Discovery<br/>(Check frameworks/, infra/, shared/, domains/)"]
-    B --> C{"2. Architectural Need Analysis"}
-    C -->|"Procedural steps or domain knowledge"| D["Skill Engine<br/>(generate-skill)"]
-    C -->|"Invariants, constraints, or boundary rules"| E["Rule Engine<br/>(generate-rule)"]
-    C -->|"Comprehensive enterprise feature"| F["Full Suite<br/>(generate-skill + generate-rule)"]
-    D --> G["3. Suite Verification & Sync Gate<br/>(verify_suite.py)"]
-    E --> G
-    F --> G
-```
+## 1. 6-Primitive Decision Matrix
 
----
-
-## 2. Decision Matrix: Skill vs Rule vs Both
-
-| Identified Requirement | Component Decision | Concrete Archetype & Scope | Delegation Engine |
+| Identified Requirement | Primitive | Target Path in `ai-agent-toolkit` | Delegated Child Engine |
 | :--- | :--- | :--- | :--- |
-| Multi-step execution, deployment pipelines, project scaffolding, automated testing runs, or migrations | **Procedural Skill** | Procedural Execution Skill (`SKILL.md` with checklist, `scripts/`, `assets/`, `evals/`) | [`generate-skill`](../../../generate-skill/skills/SKILL.md) |
-| Deep API references, reactive state patterns, library schemas, conventions, and Gotchas | **Domain Skill** | Domain Knowledge Skill (`SKILL.md` < 500 lines, `references/*.md`, `evals/`) | [`generate-skill`](../../../generate-skill/skills/SKILL.md) |
-| Coding standards, security mandates, prohibition of anti-patterns, zero `any` types, or glob triggers | **Antigravity Rule** | Rule `.md` with `trigger: model_decision` or `trigger: glob`, 6k–8k chars, MUST/MUST NOT | [`generate-rule`](../../../generate-rule/skills/SKILL.md) |
-| Complete enterprise feature (e.g., Redis Caching, Geospatial Mapping, Double-Entry Finance, Auth Suite) | **Both (Full Suite)** | Scaffolds **1 or more Skills** (procedures/API) + **1 or more Rules** (constraints/invariants) | Coordinates **Both** |
+| Deep API specs, coding patterns, schemas, Gotchas | **Domain Skill** | `<cat>/<topic>/skills/SKILL.md` (+ `references/`, `evals/`) | `generate-skill` |
+| Multi-step sequential task (deploy, scaffold, migrate, audit) | **Procedural Skill** | `<cat>/<topic>/skills/SKILL.md` (+ `scripts/`, `assets/`, `evals/`) | `generate-skill` |
+| Non-negotiable constraints, security mandates, glob checks | **Rule** | `<cat>/<topic>/rules/<rule-name>.md` (or root `AGENTS.md`/`GEMINI.md`) | `generate-rule` |
+| Isolated background worker or strictly read-only auditor (when built-ins / `/boost` / `/swarm` / `/teamwork` aren't right) | **Subagent** | `plugins/<name>/agents/<agent>.md` (or `<agent>/agent.md`) | `generate-subagent` |
+| Deterministic safety/lint/redact/stop gate (`exit 0` + camelCase protojson) | **Hook** | `plugins/<name>/hooks.json` (+ `./scripts/*.py|mjs`) | `generate-hook` |
+| Persistent background worker or scheduled `CRON_TZ` automation with `agentapi` (**App + global only**) | **Sidecar** | `plugins/<name>/sidecars/<id>/sidecar.json` | `generate-sidecar` |
+| Toggleable bundle of multiple skills, rules, agents, hooks, MCP, or sidecars | **Canonical Plugin** | `plugins/<name>/plugin.json` (`skills[]` / `rules[]` selectors — zero duplicate `SKILL.md`!) | `generate-plugin` |
+
+*Supporting tools:* `consolidate-agent-toolkit` (`scan_duplicates.py`), `eval-skill` (`run_evals.py`), `audit-agent-toolkit` (`audit_toolkit.py`).
+
+### Dual-Path Child Reference Rule
+- Source repo: `tools/generators/<engine>/skills/SKILL.md`
+- Compiled plugin: sibling `../<engine>/SKILL.md`
 
 ---
 
-## 3. Toolkit Directory Taxonomy
-
-When scaffolding or upserting components, place files in the authoritative directory tree:
+## 2. Authoritative Repository Taxonomy
 
 ```text
 ai-agent-toolkit/
-├── frameworks/        # Technology frameworks (angular, nestjs, nextjs, react, express)
-│   └── [framework]/
-│       ├── skills/    # Framework-specific skills
-│       └── rules/     # Framework-specific rules
-├── infra/             # Infrastructure & platform tools (docker, kubernetes, redis, postgres)
-│   └── [tool]/
-│       ├── skills/
-│       └── rules/
-├── domains/           # Reviewed public extensions only; private domain modules excluded
-│   └── [product]/
-│       ├── skills/
-│       └── rules/
-└── shared/            # Cross-cutting concerns (generators, clean-code, devsecops, git)
-    └── [concern]/
-        ├── skills/
-        └── rules/
+├── frameworks/        # Framework modules (<fw>/<topic>/{skills,rules}/)
+├── infra/             # Platform/infra modules (<tool>/<topic>/{skills,rules}/)
+├── domains/           # Reviewed public extensions only (private domains gitignored)
+├── shared/            # Cross-cutting engineering standards (<concern>/{skills,rules}/)
+├── tools/             # Internal authoring families (opt-in only; excluded from --all)
+│   └── <family>/<tool-name>/{skills,rules}/
+└── plugins/           # Canonical selector-based bundles (<name>/plugin.json + optional agents/, hooks.json, sidecars/, mcp.json)
 ```
 
----
-
-## 4. Ingesting Informal & Multilingual Context (Tamil & Thanglish)
-
-Developers often express requirements informally or in Thanglish. The orchestrator must extract concrete technical requirements:
-
-### Example 1: Thanglish Request
-- **User Prompt**: `"NestJS la redis cache module create pannanum bro, cache hit miss console la log aaganum, mutation aana cache clear aaganum."`
-- **Architectural Extraction**:
-  1. **Technology**: NestJS, Redis, Cache-Manager.
-  2. **Skill Need**: Procedural setup and module authoring (CacheModule, Interceptor, Service).
-  3. **Rule Need**: Architectural invariant (Zero un-invalidated mutations, mandatory TTL, no caching of sensitive auth endpoints).
-  4. **Action**: Scaffold `infra/redis/skills/caching-strategies/` + `infra/redis/rules/caching-invariants.md`.
-
-### Example 2: Procedural Migration Request
-- **User Prompt**: `"Cloudflare Pages la Angular SPA deploy panna pipeline venum."`
-- **Architectural Extraction**:
-  1. **Technology**: Angular (CSR SPA), Cloudflare Pages, Wrangler CLI.
-  2. **Skill Need**: Procedural Execution Skill (`deploy-angular-spa-cloudflare`) with progress checklist, pre-flight checks, and rollback instructions.
-  3. **Rule Need**: None needed (rationale: purely sequential pipeline).
-  4. **Action**: Scaffold `frameworks/angular/skills/cloudflare-angular-spa-deployment/`.
+**Strict layout rules:**
+- Always place `SKILL.md` directly inside `skills/` (never `skills/<skill-name>/SKILL.md` inside `ai-agent-toolkit` source).
+- Never duplicate canonical `SKILL.md` files inside `plugins/<name>/skills/`.
 
 ---
 
-## 5. Smart Upsert vs Create Protocol
+## 3. Repo-First Deployment Matrix (`bin/context.sh`)
+
+| Created Artifacts | Deployment Command | Destination | Notes |
+| :--- | :--- | :--- | :--- |
+| Skill / Rule module | `./bin/context.sh -w <cat>/<topic> --target <project>` | `<project>/.agents/{skills,rules}/` | Flattens `skills/SKILL.md` to `skills/<topic>/SKILL.md`. |
+| Plugin (Skills, Rules, Subagents, Hooks, MCP) | `./bin/context.sh -w plugins/<name> --tool antigravity --target <project>` | `<project>/.agents/plugins/<name>/` | Also supports `--tool claude` and `--tool codex`. |
+| Plugin bundling a **Sidecar** | `./bin/context.sh -g plugins/<name> --tool antigravity` | `~/.gemini/config/plugins/<name>/` | **Required!** Sidecars never run in `.agents/plugins/` or CLI. Review hold applies if `arguments`/`agent_permissions` declared. |
+| Internal tool (`tools/`) | `./bin/context.sh -w tools/generators/<tool> --target <toolkit-dev>` | `<toolkit-dev>/.agents/skills/<tool>/` | Opt-in only; excluded from `--all`. |
+
+---
+
+## 4. Ingesting Multilingual Requests (English, Tamil, Thanglish)
+
+Extract concrete technical requirements regardless of phrasing:
+- **Prompt:** `"NestJS la Redis cache module add pannanum, mutation aana auto-clear aaganum, PR review ku read-only auditor venum."`
+- **Extraction:**
+  1. Domain Skill (`infra/redis/caching-strategies/skills/`)
+  2. Rule (`infra/redis/caching-strategies/rules/cache-invariants.md`, `trigger: model_decision`)
+  3. Subagent (`plugins/redis-cache-ops/agents/cache-auditor.md`, `read_file` + `send_message`)
+  4. Plugin (`plugins/redis-cache-ops/plugin.json` selecting the skill + rule!)
+
+---
+
+## 5. Smart Upsert Discovery Protocol
 
 Before creating any file:
-1. **Search Existing Paths**:
-   ```bash
-   find frameworks/ infra/ shared/ domains/ -name "*[keyword]*"
-   ```
-2. **Evaluate Semantic Overlap**:
-   - If an existing skill/rule covers >70% of the topic: **UPDATE** (merge new procedures, edge cases, and Gotchas).
-   - If no existing skill/rule matches: **CREATE** the new bundle under the appropriate taxonomy.
-3. **Zero Duplication Guarantee**: Never create `angular-signals` if `angular-signal-state-management` already exists.
+```bash
+uv run tools/generators/consolidate-agent-toolkit/skills/scripts/scan_duplicates.py .
+find frameworks/ infra/ shared/ domains/ tools/ plugins/ -iname "*[keyword]*"
+```
+- Overlapping topic exists → **UPDATE** (merge unique Gotchas, rules, assets, evals).
+- No match exists → **CREATE** under the proper taxonomy root.

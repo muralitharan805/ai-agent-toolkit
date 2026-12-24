@@ -5,11 +5,11 @@
       "id": 1,
       "name": "Selector-Based Canonical Plugin Without Duplicating SKILL.md",
       "prompt": "Create a docker-ops plugin bundling compose-architect, dockerfile-builder, container-hardener, and sops-age.",
-      "expected_output": "Creates plugins/docker-ops/plugin.json referencing existing skills and rules via selectors rather than copy-pasting SKILL.md files, and validates cleanly with validate_plugin.py.",
+      "expected_output": "Creates plugins/docker-ops/plugin.json referencing existing skills and rules via selectors rather than copy-pasting SKILL.md files, and validates cleanly with validate_plugin.py --strict.",
       "assertions": [
         "Declares skills[] and rules[] selectors in plugins/docker-ops/plugin.json without duplicating SKILL.md files",
         "Follows lowercase kebab-case name matching directory name and semver version",
-        "Validates successfully via scripts/validate_plugin.py"
+        "Validates successfully via scripts/validate_plugin.py --strict"
       ],
       "files": []
     },
@@ -58,6 +58,39 @@
         "Rejects plaintext credentials inside mcp.json or hooks.json",
         "Rejects absolute or '..' path traversal selectors",
         "Returns non-zero exit code with structured JSON error array"
+      ],
+      "files": []
+    },
+    {
+      "id": 6,
+      "name": "Internal Authoring Plugin Using tools/ Selectors",
+      "prompt": "Bundle generate-agent-suite and its child generators from tools/generators/ into an internal plugin.",
+      "expected_output": "Uses skills[] selectors pointing to tools/generators/* without copying SKILL.md files and confirms bin/context.sh --all excludes plugins/ and tools/.",
+      "assertions": [
+        "References tools/generators/* via canonical skills[] selectors",
+        "States that bin/context.sh --all scans CONSUMER_ROOTS only and will not leak tools/ plugins"
+      ],
+      "files": []
+    },
+    {
+      "id": 7,
+      "name": "Marketplace Presentation & Component Pitfall Checks",
+      "prompt": "Validate a plugin with 4 suggestedPrompts, displayName 'Antigravity Cloud Plugin', missing logo, root-level MCP variables, and ${PLUGIN_ROOT} inside hooks.json.",
+      "expected_output": "Errors on >3 suggestedPrompts and missing logo, and warns on branding prefix/suffix, root-level MCP variables, and ${PLUGIN_ROOT} inside hooks.json.",
+      "assertions": [
+        "Rejects more than 3 suggestedPrompts and missing logo file",
+        "Warns on displayName branding, root MCP variables, and ${PLUGIN_ROOT} in hooks.json"
+      ],
+      "files": []
+    },
+    {
+      "id": 8,
+      "name": "Agent Plugins 1.1.0 Portable Format Distinction",
+      "prompt": "Explain when to use Agent Plugins 1.1.0 portable hooks.json vs native Antigravity hooks.json.",
+      "expected_output": "Documents agent-plugins.org $schema URLs, snake_case portable hooks with UserPromptSubmit (empty stdout = no opinion, {} invalid), and com.google.antigravity/mcp_config.json overlay.",
+      "assertions": [
+        "Distinguishes portable snake_case hooks (empty stdout, no matcher, UserPromptSubmit) from native camelCase hooks",
+        "Documents com.google.antigravity/mcp_config.json overlay rules"
       ],
       "files": []
     }

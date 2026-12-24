@@ -1,0 +1,72 @@
+{
+  "skill_name": "generate-sidecar",
+  "evals": [
+    {
+      "id": 1,
+      "name": "Scheduled Automation With agentapi and Scoped Permissions",
+      "prompt": "Create a weekly PR check automation running Mondays at 9 AM UTC that asks for a repository folder.",
+      "expected_output": "Creates sidecar.json with builtin: 'schedule', CRON_TZ 5-field cron, agentapi new-conversation, workspace_arg repo_dir, and scoped agent_permissions.",
+      "assertions": [
+        "Uses builtin: 'schedule' (not command) with restart_policy: 'always'",
+        "Includes CRON_TZ 5-field cron expression and agentapi new-conversation",
+        "Declares workspace_arg and scoped access_grants and passes validate_sidecar.py --strict"
+      ],
+      "files": []
+    },
+    {
+      "id": 2,
+      "name": "Rejects Both command and builtin",
+      "prompt": "Validate a sidecar.json specifying both command and builtin fields.",
+      "expected_output": "Exits 1 reporting mutual exclusion between command and builtin.",
+      "assertions": [
+        "Rejects sidecar.json when both command and builtin are present",
+        "Returns non-zero exit code with JSON error output"
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "Rejects Reserved Argument Keys",
+      "prompt": "Validate a sidecar.json declaring arguments with key PLUGIN_ROOT or PLUGIN_DATA.",
+      "expected_output": "Exits 1 reporting PLUGIN_ROOT and PLUGIN_DATA are reserved argument keys.",
+      "assertions": [
+        "Rejects reserved PLUGIN_ROOT and PLUGIN_DATA argument keys",
+        "Returns non-zero exit code"
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "Warns on Workspace Plugin Sidecar",
+      "prompt": "Should I ship a sidecar inside .agents/plugins/my-team-plugin/sidecars/cron/sidecar.json?",
+      "expected_output": "Explains Antigravity App only runs sidecars from global plugins (~/.gemini/config/plugins/) or ~/.gemini/config/sidecars/, never workspace .agents/plugins/, and CLI does not run sidecars.",
+      "assertions": [
+        "Warns that workspace .agents/plugins/ sidecars never execute",
+        "Notes Antigravity App-only support and plugin review disabled-hold behavior"
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "name": "Warns on schedule Restart Policy Override",
+      "prompt": "Validate a schedule builtin sidecar with restart_policy set to 'on-failure'.",
+      "expected_output": "Warns that builtin 'schedule' should keep restart_policy at 'always'.",
+      "assertions": [
+        "Emits warning recommending restart_policy: 'always' for builtin schedule",
+        "Fails with exit code 1 under --strict"
+      ],
+      "files": []
+    },
+    {
+      "id": 6,
+      "name": "Warns on Undeclared Placeholder Reference",
+      "prompt": "Validate a sidecar referencing ${api_endpoint} in args without declaring it in arguments[].",
+      "expected_output": "Emits a warning that ${api_endpoint} is undeclared in arguments[].",
+      "assertions": [
+        "Detects undeclared ${KEY} placeholder in sidecar.json",
+        "Reports warning in structured JSON output"
+      ],
+      "files": []
+    }
+  ]
+}

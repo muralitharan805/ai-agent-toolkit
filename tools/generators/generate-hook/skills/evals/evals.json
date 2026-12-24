@@ -5,11 +5,11 @@
       "id": 1,
       "name": "PreToolUse Block Emits Valid Protojson With Exit Zero",
       "prompt": "Create a PreToolUse hook blocking 'git commit --no-verify' and 'docker compose down -v'.",
-      "expected_output": "Uses grouped matcher+hooks shape in hooks.json, emits strict camelCase JSON {\"decision\": \"deny\", \"reason\": \"...\"} on stdout with exit code 0, and avoids false positives on harmless commands.",
+      "expected_output": "Uses grouped matcher+hooks shape in hooks.json, wraps internal errors to fail closed, emits strict camelCase JSON {\"decision\": \"deny\", \"reason\": \"...\"} on stdout with exit code 0, and avoids false positives on harmless commands.",
       "assertions": [
         "Wraps PreToolUse handlers inside a matcher + hooks group object",
-        "Emits {\"decision\": \"deny\", \"reason\": \"...\"} on stdout with exit code 0",
-        "Validates cleanly via scripts/validate_hook.py"
+        "Emits {\"decision\": \"deny\", \"reason\": \"...\"} on stdout with exit code 0 (including on internal errors)",
+        "Validates cleanly via scripts/validate_hook.py --strict"
       ],
       "files": []
     },
@@ -17,11 +17,11 @@
       "id": 2,
       "name": "PreInvocation Debouncing and Stop Loop Guard",
       "prompt": "Write a PreInvocation reminder hook and a Stop verification hook.",
-      "expected_output": "Gates turn-level reminders on invocationNum == 0 and checks continuationActive in Stop hooks before returning decision='continue' to prevent infinite loops.",
+      "expected_output": "Gates turn-level reminders on invocationNum == 0 (noting injected steps persist in history and ephemeralMessage is deprecated) and checks continuationActive and fullyIdle in Stop hooks before returning decision='continue'.",
       "assertions": [
         "Uses flat handler array for PreInvocation and Stop events",
-        "Gates turn-level injections on invocationNum == 0",
-        "Checks continuationActive before continuing inside Stop hooks"
+        "Gates turn-level injections on invocationNum == 0 and avoids repeating unchanged injections",
+        "Checks continuationActive (and documents fullyIdle / terminationReason) inside Stop hooks"
       ],
       "files": []
     },
@@ -46,6 +46,50 @@
         "Documents hooks/hooks.json staging path for Claude Code",
         "Warns about stdin/stdout schema differences between Antigravity and Claude Code",
         "Uses zero hardcoded host paths"
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "name": "Accepts Wildcard Matcher and Warns on Legacy Tool Names",
+      "prompt": "Validate a PreToolUse hook using matcher '*' and another using matcher 'view_file|replace_file_content'.",
+      "expected_output": "Accepts '*' as match-all wildcard without regex error and warns that view_file/replace_file_content are retired names not rewritten by Antigravity.",
+      "assertions": [
+        "Accepts matcher '*' with valid=true",
+        "Warns about retired legacy tool names (view_file / replace_file_content) in matcher"
+      ],
+      "files": []
+    },
+    {
+      "id": 6,
+      "name": "Rejects Parent Traversal and Warns on Windows Shell Script",
+      "prompt": "Validate a hook running 'bash ../escape.sh' and one running './scripts/lint.sh'.",
+      "expected_output": "Flags ../escape.sh as escaping hook root and warns that .sh scripts cannot run directly under Windows cmd.exe.",
+      "assertions": [
+        "Rejects ../ parent traversal script paths",
+        "Warns on direct .sh hook commands for Windows portability"
+      ],
+      "files": []
+    },
+    {
+      "id": 7,
+      "name": "PostToolUse Secret Redaction Contract",
+      "prompt": "Create a PostToolUse hook that redacts API tokens from run_command output.",
+      "expected_output": "Reads result/error from stdin and emits {\"overwriteResult\": \"...\"} (or {} when clean), noting last-hook-wins behavior.",
+      "assertions": [
+        "Uses result input field and overwriteResult output field",
+        "Returns {} when output requires no redaction"
+      ],
+      "files": []
+    },
+    {
+      "id": 8,
+      "name": "PreInvocation Policy Block Contract",
+      "prompt": "Block a disallowed prompt before calling the model in PreInvocation.",
+      "expected_output": "Returns injectSteps with errorMessage.userMessage paired with terminationBehavior: 'terminate' and exits 0.",
+      "assertions": [
+        "Uses errorMessage object paired with terminationBehavior: 'terminate'",
+        "Does not use deprecated ephemeralMessage"
       ],
       "files": []
     }

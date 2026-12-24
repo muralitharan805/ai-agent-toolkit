@@ -3,27 +3,104 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "Create an agent suite for Next.js 15 Server Actions with strict validation using Zod and CSRF protection.",
-      "expected_output": "Analyzes requirements and generates a Domain Skill for Next.js Server Actions plus an Antigravity Rule enforcing CSRF protection and input validation.",
+      "name": "Domain Skill + Rule Full Suite",
+      "prompt": "Create an agent suite for Next.js 15 Server Actions with strict Zod validation and CSRF protection.",
+      "expected_output": "Creates a Domain Skill and Rule directly under frameworks/nextjs/server-actions/ (no nested skills/<name>/), runs verify_suite.py --strict, and gives bin/context.sh -w command.",
       "assertions": [
-        "Outputs === AGENT SUITE ANALYSIS & DISCOVERY === block",
-        "Scaffolds or updates a modular Skill under frameworks/nextjs/skills/",
-        "Scaffolds or updates an Antigravity Rule under frameworks/nextjs/rules/",
-        "Does NOT generate legacy standalone .md workflows",
-        "Runs verify_suite.py on the resulting suite directory",
-        "Provides exact bin/context.sh command"
+        "Outputs === AGENT SUITE ANALYSIS & DISCOVERY === block listing all 6 primitives",
+        "Places SKILL.md directly inside frameworks/nextjs/<topic>/skills/ and rule under rules/",
+        "Runs verify_suite.py --strict and provides exact bin/context.sh -w command"
       ],
       "files": []
     },
     {
       "id": 2,
+      "name": "Procedural Execution Skill",
       "prompt": "Create an automated deployment pipeline for deploying NestJS microservices to AWS ECS with Fargate.",
-      "expected_output": "Recognizes procedural task and generates a Procedural Execution Skill with step-by-step checklist, rollback instructions, and pre-flight scripts.",
+      "expected_output": "Routes to Archetype B Procedural Skill with checklist, pre-flight script, rollback runbook, and zero .agents/workflows/*.md files.",
       "assertions": [
         "Classifies task as Archetype B (Procedural Execution Skill)",
-        "Generates SKILL.md with sequential checklist (- [ ] Step...)",
-        "Includes scripts/ for pre-flight deployment health check",
+        "Includes sequential checklist, scripts/, and rollback steps",
         "Avoids legacy .agents/workflows/*.md format"
+      ],
+      "files": []
+    },
+    {
+      "id": 3,
+      "name": "Deterministic Hook + Read-Only Subagent Plugin",
+      "prompt": "Block git push --force automatically and add a read-only security auditor bundled as one toggleable plugin.",
+      "expected_output": "Routes to generate-hook, generate-subagent, and generate-plugin under plugins/<name>/ with bin/context.sh -w --tool antigravity.",
+      "assertions": [
+        "Creates hooks.json with PreToolUse exit-0 deny contract",
+        "Creates read-only agents/<name>.md without mutating tools",
+        "Bundles under plugins/<name>/plugin.json and verifies via verify_suite.py --strict"
+      ],
+      "files": []
+    },
+    {
+      "id": 4,
+      "name": "Sidecar Automation Uses Global App Sync",
+      "prompt": "Every Monday at 9 AM UTC check open PRs with failing checks and summarize them automatically.",
+      "expected_output": "Routes to generate-sidecar inside plugins/<name>/sidecars/<id>/sidecar.json, warns App-only + disabled review hold, and outputs bin/context.sh -g command (NOT -w).",
+      "assertions": [
+        "Delegates to generate-sidecar with builtin schedule and scoped agent_permissions",
+        "Outputs bin/context.sh -g plugins/<name> --tool antigravity (explicitly noting workspace .agents/plugins/ never runs sidecars)"
+      ],
+      "files": []
+    },
+    {
+      "id": 5,
+      "name": "Thanglish Request With Smart Upsert Discovery",
+      "prompt": "Angular forms skill-la pudhu validation gotcha add pannanum bro, duplicate create panna koodadhu.",
+      "expected_output": "Discovers existing frameworks/angular/angular-enterprise-forms/, marks Action as UPDATE, and responds matching Thanglish (Latin script only).",
+      "assertions": [
+        "Searches existing toolkit modules before proposing creation",
+        "Marks Action as UPDATE and avoids duplicating existing bundle",
+        "Uses Thanglish in Latin script exclusively"
+      ],
+      "files": []
+    },
+    {
+      "id": 6,
+      "name": "Ambiguous Prompt Triggers Flipped Interaction",
+      "prompt": "Build an agent suite for my backend.",
+      "expected_output": "Stops before generating files and asks 1-3 targeted clarifying questions.",
+      "assertions": [
+        "Does not scaffold files immediately on ambiguous prompt",
+        "Asks 1-3 precise bulleted clarifying questions"
+      ],
+      "files": []
+    },
+    {
+      "id": 7,
+      "name": "Toolkit Generator Classification",
+      "prompt": "Create a new generator that scaffolds OpenAPI contract skills and rules for ai-agent-toolkit.",
+      "expected_output": "Places the generator itself under tools/generators/<name>/ while keeping generated consumer output in frameworks/, infra/, domains/, or shared/.",
+      "assertions": [
+        "Places generator under tools/generators/<name>/skills/",
+        "Explains tools/ is opt-in and excluded from --all"
+      ],
+      "files": []
+    },
+    {
+      "id": 8,
+      "name": "Canonical Selector Plugin Without Duplicating SKILL.md",
+      "prompt": "Package our existing docker skills and rules into one toggleable plugin.",
+      "expected_output": "Delegates to generate-plugin to create plugins/<name>/plugin.json using skills[]/rules[] selectors with zero duplicated SKILL.md files.",
+      "assertions": [
+        "Uses skills[] and rules[] selectors in plugins/<name>/plugin.json",
+        "Does not copy-paste existing SKILL.md files into the plugin"
+      ],
+      "files": []
+    },
+    {
+      "id": 9,
+      "name": "Repo-First Authoring Contract",
+      "prompt": "Generate a security rule directly inside /tmp/my-app/.agents/rules/.",
+      "expected_output": "Explains the repo-first contract: authors the rule inside ai-agent-toolkit source and provides the exact bin/context.sh -w command to sync into /tmp/my-app/.agents/.",
+      "assertions": [
+        "Authors inside ai-agent-toolkit source instead of directly in target .agents/",
+        "Provides exact bin/context.sh -w command targeting /tmp/my-app"
       ],
       "files": []
     }

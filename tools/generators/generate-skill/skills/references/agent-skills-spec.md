@@ -37,6 +37,7 @@ description: A third-person imperative description detailing what the skill does
 | `name` | string | **Toolkit: Yes**; Antigravity: No | Antigravity defaults `name` to the folder name when omitted. This toolkit requires an explicit name for deterministic validation, using 1–64 lowercase alphanumeric characters and single hyphens (`^[a-z0-9]+(-[a-z0-9]+)*$`), matching the folder name. |
 | `description` | string | **Yes** | Required for skill discovery. Keep concise (counts toward the 20,000-token customization budget on every turn). This toolkit enforces 1–1024 characters, third-person phrasing stating *what* the skill achieves, *when* to activate it, and an optional negative trigger (`"Don't use for..."`). |
 | `disable-slash-command` | boolean | No | Default `false`. When `true`, hides the skill from the `/` slash command menu and disables `/<skill-name>` invocation while keeping autonomous discovery active. |
+| `disable-model-invocation` | boolean | No | Default `false`. When `true` (documented in Build Plugins docs), prevents automatic model invocation so the skill runs only via explicit `/<skill-name>`. |
 | `compatibility`| string | No | 1–500 chars. Environment prerequisites (e.g., `Requires Node.js 20+, Docker, and pnpm`). |
 | `license` | string | No | License identifier (e.g., `Apache-2.0`, `MIT`). |
 | `metadata` | object | No | Key-value map of string metadata (e.g., `author`, `version`). |

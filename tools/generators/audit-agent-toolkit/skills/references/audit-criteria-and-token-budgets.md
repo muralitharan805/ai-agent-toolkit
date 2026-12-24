@@ -1,6 +1,6 @@
 # Audit Criteria & Token Budget Specifications
 
-> Antigravity rule format/limits verified 2026-11-07: https://antigravity.google/docs/rules ; workflow status: https://antigravity.google/docs/migration/workflows-to-skills. Numeric authoring targets below are toolkit policy unless explicitly marked as a platform limit.
+> Antigravity rule/skill limits verified 2026-12-24: https://antigravity.google/docs/rules , https://antigravity.google/docs/skills ; workflow status: https://antigravity.google/docs/migration/workflows-to-skills. Numeric authoring targets below are toolkit policy unless explicitly marked as a platform limit.
 
 ## 1. Overview
 The `audit-agent-toolkit` skill acts as the Quality Assurance Inspector for the entire `ai-agent-toolkit` ecosystem. It continuously enforces token budgets, file length limits, frontmatter syntax, global synchronization parity, and open-source security isolation.
@@ -11,9 +11,10 @@ The `audit-agent-toolkit` skill acts as the Quality Assurance Inspector for the 
 
 | Component | Target Budget | Hard IDE Limit | Action on Violation |
 | :--- | :--- | :--- | :--- |
-| **Agent Skill (`SKILL.md`)** | 100–250 lines | No verified platform 500-line hard limit (toolkit policy: 500 lines) | Split reference patterns into `references/` or `examples/`. |
+| **Agent Skill (`SKILL.md`)** | 100–250 lines | **800 lines / 46,080 B** per-read; **24,000 B** preloaded body truncation (toolkit target: 500 lines) | Split reference patterns into `references/` or `examples/`. |
 | **Antigravity Rule (`.md`)** | 6,000–8,000 chars | **24,000 UTF-8 bytes** after `@[...]` expansion | Split into modular sub-rules (`model_decision` or `glob`). |
-| **Global Rules (`GEMINI.md`)** | 6,000–8,000 chars | **24,000 UTF-8 bytes per rule**; 20,000 aggregate active-rule tokens | Prune non-essential rules; keep only universal invariants. |
+| **Global Rules** (`~/.gemini/AGENTS.md`, `GEMINI.md`, `~/.gemini/config/{AGENTS,GEMINI}.md`, `rules/*.md`) | 6,000–8,000 chars | **24,000 UTF-8 bytes per rule**; **20,000** aggregate active-rule tokens | Prune non-essential rules; keep only universal invariants. |
+| **Customization Pool** (Skills `name + path + description`, agents, workflows, MCP) | Concise descriptions | **20,000 tokens** (separate from rules budget; evicts largest first) | Trim verbose descriptions; add concise negative triggers. |
 | **Skill Name** | Lowercase kebab-case | Matches directory | Rename frontmatter or directory to achieve 1:1 parity. |
 | **Frontmatter Description** | 100–300 chars | **1,024 chars** | Rephrase into clear third-person imperative summary. |
 

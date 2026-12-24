@@ -1,6 +1,10 @@
 ---
 name: consolidate-agent-toolkit
-description: "Finds repeated skill/rule names and related topic prefixes in ai-agent-toolkit, then proposes human-reviewed consolidation without deleting unique content. Use for toolkit refactoring or duplicate investigations."
+description: "Finds repeated skill/rule names and related topic prefixes in ai-agent-toolkit, then proposes human-reviewed consolidation without deleting unique content. Use for toolkit refactoring or duplicate investigations. Don't use for creating new skills (use generate-skill) or whole-repo policy audits (use audit-agent-toolkit)."
+metadata:
+  dependencies: "generate-skill, generate-rule, eval-skill, ai-agent-toolkit"
+  framework_version: "ai-agent-toolkit Consolidation Guide (2026-12)"
+  last_verified_date: "2026-12-24"
 ---
 
 # Consolidate Agent Toolkit (`consolidate-agent-toolkit`)
@@ -99,8 +103,9 @@ When consolidating two skills into a single master bundle:
 2. Remove the now-redundant secondary directory only after evidence review and user approval; never infer redundancy from matching names alone.
 3. Validate the consolidated master bundle:
    ```bash
-   python3 tools/generators/generate-skill/skills/scripts/validate_skill.py <master-skill-path>
-   python3 tools/generators/eval-skill/skills/scripts/run_evals.py <master-skill-path> --save-grading
+   uv run tools/generators/generate-skill/skills/scripts/validate_skill.py --strict <master-skill-path>
+   uv run tools/generators/generate-rule/skills/scripts/validate_rule.py --strict <master-rule-path>
+   uv run tools/generators/eval-skill/skills/scripts/run_evals.py <master-skill-path> --dry-run
    ```
 4. Sync the updated clean context using `bin/context.sh`.
 

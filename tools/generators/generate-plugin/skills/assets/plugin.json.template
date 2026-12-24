@@ -3,7 +3,11 @@
   "name": "<plugin-name>",
   "displayName": "<Plugin Display Name>",
   "version": "1.0.0",
-  "description": "<Concise description of what this plugin bundles and when to enable it.>",
+  "description": "<Concise 1-2 sentence summary of what this plugin bundles and when to enable it.>",
+  "suggestedPrompts": [
+    "<Starter prompt 1>",
+    "<Starter prompt 2>"
+  ],
   "skills": [
     "infra/docker/compose-architect",
     "infra/docker/dockerfile-builder"

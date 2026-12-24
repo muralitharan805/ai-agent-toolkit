@@ -1,6 +1,10 @@
 ---
 name: eval-skill
-description: "Evaluates Agent Skills by executing test cases in evals/evals.json, grading objective assertions, and generating quality scorecards. Triggered by 'eval:', 'test-skill:', or '/eval-skill'."
+description: "Evaluates Agent Skills by validating evals/evals.json, running deterministic file-presence checks, and emitting honest grading reports (leaving semantic assertions NOT_EVALUATED without a real agent run). Triggered by 'eval:', 'test-skill:', or '/eval-skill'. Don't use for creating skills (use generate-skill) or whole-repo audits (use audit-agent-toolkit)."
+metadata:
+  dependencies: "generate-skill, ai-agent-toolkit"
+  framework_version: "Toolkit Eval Schema v1.1 (2026-12)"
+  last_verified_date: "2026-12-24"
 ---
 
 # Evaluate Agent Skill (`eval-skill`)
@@ -42,7 +46,7 @@ Consult the bundled reference guides and tools:
 ## Task Protocol
 
 ### Phase 1: Target Skill & Evals Suite Discovery
-1. Identify the target skill directory from the prompt (e.g. `eval: frameworks/angular/skills/angular-enterprise-forms` or `/eval-skill path/to/skill`).
+1. Identify the target skill directory from the prompt (e.g. `eval: frameworks/angular/angular-enterprise-forms/skills` or `/eval-skill path/to/skill`).
 2. Verify that `<skill-dir>/SKILL.md` exists. If not found, report an error and stop.
 3. Check for the evaluation suite at `<skill-dir>/evals/evals.json`. If missing, offer to scaffold starter test cases using [evals-template.json](assets/evals-template.json).
 4. Read `<skill-dir>/SKILL.md` and relevant guides in `references/` into working context.

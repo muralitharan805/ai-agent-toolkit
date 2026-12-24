@@ -1,11 +1,17 @@
 # Procedural vs Domain Skill Selection Guide
 
-## 1. Overview
-In the Google Antigravity ecosystem, workflows have officially retired, and all agent tasks are encapsulated as **Skills**. Within Skills, there are two distinct archetypes:
-1. **Procedural Execution Skills** (The successor to Workflows)
-2. **Domain Knowledge Skills** (API specs, patterns, and Gotchas)
+> Source checked 2026-12-24: `https://antigravity.google/docs/migration/workflows-to-skills`. Legacy workflows remain functional for now with no verified fixed removal date; author all new multi-step tasks as **Procedural Skills**.
 
-The `generate-agent-suite` orchestrator must determine the exact archetype when a Skill is required.
+## 1. Overview
+Within **Skills**, there are two distinct archetypes:
+1. **Archetype A: Domain Knowledge Skills** (APIs, reactive models, patterns, Gotchas)
+2. **Archetype B: Procedural Execution Skills** (Checklists, scripts, pre-flight gates, rollback)
+
+> **When a Skill isn't the right primitive:**
+> - Non-negotiable constraints / prohibitions → **`generate-rule`**
+> - Deterministic blocking / redaction / stop enforcement → **`generate-hook`**
+> - Isolated read-only reviewer / parallel specialist → **`generate-subagent`**
+> - Persistent daemon or scheduled `CRON_TZ` automation (App + global only) → **`generate-sidecar`**
 
 ---
 
@@ -15,15 +21,14 @@ The `generate-agent-suite` orchestrator must determine the exact archetype when 
 | :--- | :--- | :--- |
 | **Primary Focus** | "How to write code according to patterns & APIs" | "How to execute a multi-step sequential operation" |
 | **Typical Triggers** | Framework APIs, reactive models, state management, schema setup | Scaffolding, deployments, audits, test runs, migrations |
-| **Core Structure in SKILL.md** | Core API patterns, decision trees, progressive disclosure pointers | Progress checklist (`- [ ] Step 1...`), Plan-Validate-Execute gates |
-| **Key Bundled Assets** | `references/*.md` (deep specs), `evals/evals.json` | `scripts/*.sh|py` (CLI tools), `assets/*.json` (templates) |
-| **Slash Command Invocation** | Invocable directly (`/skill-name`) or triggered by context | Invocable directly (`/skill-name`) as an interactive pipeline |
+| **Core Structure in `SKILL.md`** | Core API patterns, decision trees, progressive disclosure pointers | Progress checklist (`- [ ] Step 1...`), Plan-Validate-Execute gates |
+| **Key Bundled Assets** | `references/*.md`, `evals/evals.json` | `scripts/*.sh|py`, `assets/*.json` |
+| **Slash Command Invocation** | Auto-triggered or `/<skill-name>` (hide with `disable-slash-command: true` if helper-only) | `/<skill-name>` (force manual-only with `disable-model-invocation: true` if high-risk) |
 
 ---
 
 ## 3. Checklist for Archetype B (Procedural Execution)
-When generating a Procedural Skill, the orchestrator mandates the following components in `SKILL.md`:
-1. **Pre-flight Check**: Validating CLI prerequisites (e.g. `docker`, `wrangler`, `node` versions).
+1. **Pre-flight Check**: Validate CLI prerequisites (`docker`, `wrangler`, `node` versions).
 2. **Sequential Checklist**:
    ```markdown
    - [ ] Step 1: Pre-flight Environment Validation
@@ -32,16 +37,15 @@ When generating a Procedural Skill, the orchestrator mandates the following comp
    - [ ] Step 4: Production Deployment / Execution
    - [ ] Step 5: Post-Deployment Smoke Verification
    ```
-3. **Plan-Validate-Execute Gates**: Stopping for critical verification before destructive actions.
+3. **Plan-Validate-Execute Gates**: Verify deterministically before mutating actions.
 4. **Rollback Runbook**: Explicit remediation if any step fails.
-5. **Idempotency**: Ensuring running the skill multiple times does not corrupt state.
+5. **Idempotency**: Running multiple times must not corrupt state.
 
 ---
 
 ## 4. Checklist for Archetype A (Domain Knowledge)
-When generating a Domain Skill:
-1. Keep `SKILL.md` concise (< 500 lines).
-2. Offload comprehensive API documentation to `references/[topic].md`.
-3. Emphasize `## Gotchas` (edge cases, pitfalls, silent failure modes).
+1. Keep `SKILL.md` concise (< 500 lines; body < 24,000 bytes).
+2. Offload comprehensive API specs to `references/[topic].md`.
+3. Emphasize `## Gotchas` (edge cases, silent failure modes).
 4. Provide zero-`any` production-grade code snippets.
 5. Include `evals/evals.json` with verifiable assertions.

@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = [
-#     "pyyaml>=6.0",
-# ]
+# dependencies = []
 # ///
 
 """
@@ -58,7 +56,7 @@ def scan_skills_and_rules(target_dir: str) -> Dict[str, Any]:
     rules_by_name: Dict[str, List[str]] = defaultdict(list)
     topic_clusters: Dict[str, List[str]] = defaultdict(list)
 
-    excluded = {"tools", ".agents", ".claude", "evals", "references", "assets", "scripts", "examples"}
+    excluded = {"tools", ".agents", ".claude", ".codex", "evals", "references", "assets", "scripts", "examples"}
     for root, dirs, files in os.walk(target_dir):
         relative = os.path.relpath(root, target_dir)
         parts = [] if relative == "." else relative.split(os.sep)

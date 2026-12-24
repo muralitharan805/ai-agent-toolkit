@@ -32,7 +32,10 @@ When appropriate, structure generated context using strict boundaries (like cano
 - `Constraints`: Strict negative constraints (what NOT to do).
 
 ## 5. Zero-Noise Output Rules
+For **standalone generated artifacts** (such as copy-pasteable prompts or single-file outputs when write access is unavailable):
 - Output **ONLY** the final optimized artifact.
 - Do **NOT** explain which frameworks were selected.
 - Do **NOT** show internal reasoning or add conversational intro/outro text.
 - Provide a single, complete, copy-pasteable output.
+
+For **repository authoring runs** (when writing files inside `ai-agent-toolkit`), emit the required analysis envelope, concise changed-path summary, and actual validator command result — never fabricate outputs or claim unverified checks passed.

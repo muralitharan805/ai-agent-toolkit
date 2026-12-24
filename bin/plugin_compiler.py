@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # dependencies = []
-# requires-python = ">=3.9"
+# requires-python = ">=3.10"
 # ///
 
 """Canonical plugin validator and multi-target compiler for ai-agent-toolkit.
@@ -43,7 +43,13 @@ ANTIGRAVITY_MANIFEST_KEYS = (
     "homepage",
     "repository",
     "disabled",
+    "extensions",
 )
+ALLOWED_LOGO_EXTS = {".svg", ".png", ".jpg", ".jpeg", ".webp"}
+BRAND_PREFIX_RE = re.compile(r"^(antigravity|gemini|claude|cursor)\b", re.IGNORECASE)
+BRAND_SUFFIX_RE = re.compile(r"\b(plugin|mcp)$", re.IGNORECASE)
+PRELOADED_SKILL_BODY_LIMIT = 24000
+SKILL_FM_RE = re.compile(r"^---\r?\n[\s\S]*?\r?\n---(?:\r?\n([\s\S]*))?$")
 SECRET_PATTERNS = (
     ("age-secret-key", re.compile(r"AGE-SECRET-KEY-1[0-9A-Z]{58}")),
     ("pem-private-key", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
@@ -367,8 +373,12 @@ def inspect_plugin(plugin_dir: Path, toolkit_root: Path) -> dict[str, Any]:
     )
 
     has_agents = (plugin_dir / "agents").is_dir()
-    if not skills and not rules and mcp_file is None and hooks_file is None and not has_agents:
-        warnings.append("Plugin declares no skills, rules, agents, MCP config, or hooks.")
+    has_sidecars = (plugin_dir / "sidecars").is_dir()
+    has_themes = (plugin_dir / "themes").is_dir()
+    _validate_manifest_presentation(manifest, plugin_dir, errors, warnings)
+    _validate_component_pitfalls(skills, mcp_file, hooks_file, warnings)
+    if not skills and not rules and mcp_file is None and hooks_file is None and not has_agents and not has_sidecars and not has_themes:
+        warnings.append("Plugin declares no skills, rules, agents, sidecars, themes, MCP config, or hooks.")
 
     return {
         "valid": len(errors) == 0,
@@ -389,13 +399,118 @@ def write_json(path: Path, payload: dict[str, Any]) -> None:
     path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
+def _validate_manifest_presentation(
+    manifest: dict[str, Any],
+    plugin_dir: Path,
+    errors: list[str],
+    warnings: list[str],
+) -> None:
+    """Validate optional presentation/Marketplace fields from Antigravity v1 plugin.json schema."""
+    if "disabled" in manifest and not isinstance(manifest["disabled"], bool):
+        errors.append("Field 'disabled' must be a boolean (true or false).")
+
+    prompts = manifest.get("suggestedPrompts")
+    if prompts is not None:
+        if not isinstance(prompts, list) or not all(isinstance(p, str) and p.strip() for p in prompts):
+            errors.append("Field 'suggestedPrompts' must be a list of non-empty strings.")
+        elif len(prompts) > 3:
+            errors.append(f"Field 'suggestedPrompts' supports at most 3 items (found {len(prompts)}).")
+
+    display_name = manifest.get("displayName")
+    if isinstance(display_name, str) and display_name.strip():
+        dn = display_name.strip()
+        if BRAND_PREFIX_RE.search(dn) or BRAND_SUFFIX_RE.search(dn):
+            warnings.append(
+                f"Field 'displayName' ('{dn}') should omit leading AI brand names (Antigravity/Gemini/Claude/Cursor) and trailing 'Plugin'/'MCP' suffixes."
+            )
+
+    logo = manifest.get("logo")
+    if logo is not None:
+        try:
+            rel_logo = ensure_safe_relative(str(logo), "logo")
+            logo_path = (plugin_dir / rel_logo).resolve()
+            if not logo_path.is_relative_to(plugin_dir.resolve()):
+                errors.append(f"Field 'logo' escapes plugin directory: '{logo}'.")
+            elif not logo_path.is_file():
+                errors.append(f"Field 'logo' file does not exist: '{logo}'.")
+            elif logo_path.suffix.lower() not in ALLOWED_LOGO_EXTS:
+                warnings.append(f"Field 'logo' extension '{logo_path.suffix}' should be one of {sorted(ALLOWED_LOGO_EXTS)}.")
+        except ValueError as exc:
+            errors.append(str(exc))
+
+    for url_key in ("homepage", "repository"):
+        url_val = manifest.get(url_key)
+        if isinstance(url_val, str) and url_val.strip() and not url_val.strip().startswith("https://"):
+            warnings.append(f"Field '{url_key}' should use an https:// URL for Marketplace publishing.")
+    author = manifest.get("author")
+    if isinstance(author, dict):
+        author_url = author.get("url")
+        if isinstance(author_url, str) and author_url.strip() and not author_url.strip().startswith("https://"):
+            warnings.append("Field 'author.url' should use an https:// URL for Marketplace publishing.")
+
+
+def _validate_component_pitfalls(
+    skills: dict[str, Path],
+    mcp_file: Path | None,
+    hooks_file: Path | None,
+    warnings: list[str],
+) -> None:
+    """Warn on documented Antigravity plugin pitfalls (body size, MCP variables/env, hook path vars)."""
+    for skill_name, skill_dir in sorted(skills.items()):
+        skill_md = skill_dir / "SKILL.md"
+        try:
+            raw = skill_md.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        match = SKILL_FM_RE.match(raw)
+        body = match.group(1) or "" if match else raw
+        body_bytes = len(body.encode("utf-8"))
+        if body_bytes > PRELOADED_SKILL_BODY_LIMIT:
+            warnings.append(
+                f"Skill '{skill_name}' body exceeds Antigravity's {PRELOADED_SKILL_BODY_LIMIT}-byte preloaded limit ({body_bytes} bytes)."
+            )
+
+    if mcp_file is not None:
+        try:
+            mcp_data = json.loads(mcp_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            mcp_data = {}
+        if isinstance(mcp_data, dict):
+            if "variables" in mcp_data:
+                warnings.append("MCP config declares 'variables' at root; place it inside mcpServers.<server>.variables instead.")
+            servers = mcp_data.get("mcpServers", {})
+            if isinstance(servers, dict):
+                for srv_name, srv_cfg in servers.items():
+                    env_map = srv_cfg.get("env") if isinstance(srv_cfg, dict) else None
+                    if isinstance(env_map, dict):
+                        for dup_var in ("PLUGIN_ROOT", "PLUGIN_DATA"):
+                            if dup_var in env_map:
+                                warnings.append(
+                                    f"MCP server '{srv_name}' redundantly sets '{dup_var}' in env; Antigravity exports it automatically."
+                                )
+
+    if hooks_file is not None:
+        try:
+            hooks_raw = hooks_file.read_text(encoding="utf-8")
+            hooks_parsed = json.loads(hooks_raw)
+        except (OSError, json.JSONDecodeError):
+            hooks_raw = ""
+            hooks_parsed = {}
+        schema_url = str(hooks_parsed.get("$schema", "")) if isinstance(hooks_parsed, dict) else ""
+        is_portable_110 = "agent-plugins.org/schemas/1.1.0/hooks.schema.json" in schema_url
+        if not is_portable_110 and ("${PLUGIN_ROOT}" in hooks_raw or "${PLUGIN_DATA}" in hooks_raw):
+            warnings.append(
+                "hooks.json references ${PLUGIN_ROOT} or ${PLUGIN_DATA}; native hooks execute with cwd=<plugin-root> and should use relative './scripts/...' paths."
+            )
+
+
 def copy_common_extras(plugin_dir: Path, output_dir: Path) -> None:
-    """Copy non-compiled companion directories/files (agents, assets, scripts, docs)."""
-    for dir_name in ("agents", "assets", "scripts"):
+    """Copy non-compiled companion directories/files (agents, assets, scripts, sidecars, themes, docs, auth)."""
+    for dir_name in ("agents", "assets", "scripts", "sidecars", "themes"):
         src = plugin_dir / dir_name
         if src.is_dir():
             copy_tree_physical(src, output_dir / dir_name)
-    for file_name in ("README.md", "LICENSE"):
+    for file_name in ("README.md", "LICENSE", "auth.json"):
         src = plugin_dir / file_name
         if src.is_file():
             ensure_no_symlink(src)

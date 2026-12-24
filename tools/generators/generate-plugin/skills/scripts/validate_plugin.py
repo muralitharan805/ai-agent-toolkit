@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # dependencies = []
-# requires-python = ">=3.9"
+# requires-python = ">=3.10"
 # ///
 
 """CLI validator for canonical ai-agent-toolkit plugins.
@@ -36,6 +36,11 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Optional explicit toolkit root (auto-detected if omitted)",
     )
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Treat warnings as failures (exit 1).",
+    )
     return parser.parse_args()
 
 
@@ -56,6 +61,10 @@ def main() -> int:
     if not result["valid"]:
         for err in result["errors"]:
             print(f"❌ {err}", file=sys.stderr)
+        return 1
+    for warning in result["warnings"]:
+        print(f"⚠️ {warning}", file=sys.stderr)
+    if args.strict and result["warnings"]:
         return 1
     print(f"✅ Plugin '{args.plugin_dir}' passed validation.", file=sys.stderr)
     return 0

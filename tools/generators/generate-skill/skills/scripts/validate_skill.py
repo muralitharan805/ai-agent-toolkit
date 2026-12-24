@@ -134,6 +134,8 @@ def _validate_frontmatter_fields(
 
     if "disable-slash-command" in fm and not isinstance(fm["disable-slash-command"], bool):
         issues.append("Field 'disable-slash-command' must be a boolean (true or false).")
+    if "disable-model-invocation" in fm and not isinstance(fm["disable-model-invocation"], bool):
+        issues.append("Field 'disable-model-invocation' must be a boolean (true or false).")
 
     compat = fm.get("compatibility")
     if compat is not None:
