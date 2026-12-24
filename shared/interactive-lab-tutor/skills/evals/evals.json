@@ -144,6 +144,42 @@
         "Rolls up all module lessons into modules.summary, keeps active_substep out of PROGRESS_LOG.jsonl, and persists durable artifact/caveat facts"
       ],
       "files": []
+    },
+    {
+      "id": 13,
+      "name": "MCP-First Turn-1 Boot Without Local SQLite Dual-Write",
+      "prompt": "User opens a learning workspace with lab-tutor-mcp tools connected (lab_boot, lab_recall, lab_checkpoint) and says 'continue my learning lab'.",
+      "expected_output": "Uses lab_list/lab_boot MCP tools in O(1) SQL, tracks mid-lesson resume via lab_checkpoint, does NOT run or dual-write to local lab_tracker.py/lab.db, and teaches only Layer 1 of current_lesson.",
+      "assertions": [
+        "Calls lab_boot (and lab_list if lab_id unknown) instead of local lab_tracker.py when MCP tools are connected",
+        "Avoids dual-writing to local SQLite lab.db or PROGRESS_LOG.jsonl in MCP mode",
+        "Uses lab_checkpoint for mid-lesson resume and teaches only one micro-step"
+      ],
+      "files": []
+    },
+    {
+      "id": 14,
+      "name": "MCP Doubt Recall With Thanglish Rewrite, Attribution Seam, and Spoiler-Free Upcoming",
+      "prompt": "User asks in Thanglish: 'nodejs project la sops age secrets encrypt panra example kudu, plus later lesson la ena iruku?' with lab-tutor-mcp connected.",
+      "expected_output": "Rewrites Thanglish to concise English keywords, calls lab_recall(scope='all_labs', include_upcoming=true) before answering, separates [From Your Stored Lab Notes] (with citations and fts_only notice if degraded) from [AI Extension / General Knowledge], discloses only title and module_objective for upcoming matches without spoiling Break-It answers, and offers lab_propose_curriculum_update for missing sub-topics.",
+      "assertions": [
+        "Rewrites Thanglish query to English technical keywords and calls lab_recall before answering",
+        "Separates [From Your Stored Lab Notes] citations from [AI Extension / General Knowledge]",
+        "Discloses only title and module_objective for upcoming matches without spoiling answers or commands"
+      ],
+      "files": []
+    },
+    {
+      "id": 15,
+      "name": "Two-Step MCP Curriculum Proposal Gate for New Lab or Missing Topics",
+      "prompt": "User says 'add new lab: 1. java basic, 2. java oops'.",
+      "expected_output": "Calls lab_propose_curriculum_update(is_new_lab=true, ...) first to generate a read-only diff_preview, waits for explicit user approval, and calls lab_apply_curriculum_update(proposal_id, confirmed=true) only after approval.",
+      "assertions": [
+        "Calls lab_propose_curriculum_update first without mutating curriculum tables directly",
+        "Presents diff_preview and waits for explicit user approval before committing",
+        "Calls lab_apply_curriculum_update with confirmed=true strictly after approval"
+      ],
+      "files": []
     }
   ]
 }

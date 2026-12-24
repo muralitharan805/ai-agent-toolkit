@@ -1018,8 +1018,8 @@ if updated != existing:
         atomic_write(path.name + ".bak", existing, 0o600)
     atomic_write(path.name, updated, mode)
 
-if path.name == "GEMINI.md" and len(updated) > 12000:
-    print(f"  [Warning] {path.name} exceeds the recommended 12,000-character budget.", file=sys.stderr)
+if path.name == "GEMINI.md" and len(updated.encode("utf-8")) > 24000:
+    print(f"  [Warning] {path.name} exceeds Antigravity's 24,000-byte per-file limit and will be truncated.", file=sys.stderr)
 if path.name == "AGENTS.md" and len(updated.encode("utf-8")) > 32768:
     print(f"  [Warning] {path.name} exceeds Codex's default 32 KiB instruction budget.", file=sys.stderr)
 if path.name == "AGENTS.md":

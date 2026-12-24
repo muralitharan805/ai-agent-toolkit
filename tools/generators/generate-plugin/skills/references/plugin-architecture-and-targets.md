@@ -26,7 +26,7 @@ plugins/<plugin-name>/                 # Cross-category virtual plugin (recommen
 | :--- | :--- | :--- | :--- |
 | Manifest | `plugin.json` (selector keys stripped) | `.claude-plugin/plugin.json` | `.codex-plugin/plugin.json` (`skills`, `mcpServers`, `interface`) |
 | Skills | `skills/<skill>/SKILL.md` | `skills/<skill>/SKILL.md` | `skills/<skill>/SKILL.md` |
-| Rules | `rules/AGENTS.md` (frontmatter stripped) | Merged into workspace/global `CLAUDE.md` tagged envelope | Merged into workspace/global `AGENTS.md` tagged envelope |
+| Rules | `rules/<rule>.md` (frontmatter preserved; `globs` normalized to comma-separated string) | Merged into workspace/global `CLAUDE.md` tagged envelope | Merged into workspace/global `AGENTS.md` tagged envelope |
 | MCP Config | `mcp_config.json` | `.mcp.json` | `.mcp.json` |
 | Hooks | `hooks.json` (plugin root) | `hooks/hooks.json` | Not emitted (unsupported in Codex plugin root) |
 | Activation | Auto-discovered (refresh/restart if new) | `claude --plugin-dir <path>` | Register local plugin root |

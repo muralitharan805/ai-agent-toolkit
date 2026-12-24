@@ -55,6 +55,26 @@ SECRET_PATTERNS = (
 )
 
 
+def has_always_on_trigger(rule_path: Path) -> bool:
+    """Return True when a rule Markdown file explicitly declares trigger: always_on or omits frontmatter."""
+    try:
+        text = rule_path.read_text(encoding="utf-8")
+    except OSError:
+        return False
+    lines = text.splitlines()
+    idx = 0
+    while idx < len(lines) and lines[idx].strip() == "":
+        idx += 1
+    if idx >= len(lines) or lines[idx].strip() != "---":
+        return True
+    for line in lines[idx + 1 :]:
+        if line.strip() == "---":
+            return False
+        if re.match(r"^trigger\s*:\s*always_on\s*$", line.strip()):
+            return True
+    return False
+
+
 def strip_yaml_frontmatter(text: str) -> str:
     """Remove leading YAML frontmatter block while preserving Markdown body."""
     lines = text.splitlines(keepends=True)
@@ -334,6 +354,11 @@ def inspect_plugin(plugin_dir: Path, toolkit_root: Path) -> dict[str, Any]:
 
     skills = resolve_skill_entries(plugin_dir, toolkit_root, raw_skills, errors)
     rules = resolve_rule_entries(plugin_dir, toolkit_root, raw_rules, errors)
+    for rule_path in rules:
+        if has_always_on_trigger(rule_path):
+            warnings.append(
+                f"Rule '{rule_path.name}' uses 'trigger: always_on' (injects into every chat while a global plugin is enabled); prefer 'model_decision' or 'glob' unless truly universal."
+            )
     mcp_file = resolve_optional_config_file(
         plugin_dir, manifest.get("mcp"), ("mcp.json", "mcp_config.json", ".mcp.json"), "mcp", errors, check_secrets=True
     )
@@ -377,14 +402,87 @@ def copy_common_extras(plugin_dir: Path, output_dir: Path) -> None:
             shutil.copy2(src, output_dir / file_name)
 
 
-def build_consolidated_rules_md(rule_paths: list[Path]) -> str:
-    """Merge frontmatter-stripped plugin rules into a single Markdown file."""
-    sections: list[str] = []
+def normalize_globs_value(raw_items: list[str]) -> str:
+    """Format a list of glob patterns into Antigravity's comma-separated string."""
+    cleaned = [item.strip().strip('"').strip("'") for item in raw_items if item.strip().strip('"').strip("'")]
+    escaped = ", ".join(cleaned).replace('"', '\\"')
+    return f'globs: "{escaped}"'
+
+
+def normalize_antigravity_rule_frontmatter(text: str) -> str:
+    """Preserve rule YAML frontmatter while converting YAML globs arrays to comma-separated strings."""
+    lines = text.splitlines(keepends=True)
+    idx = 0
+    while idx < len(lines) and lines[idx].strip() == "":
+        idx += 1
+    if idx >= len(lines) or lines[idx].strip() != "---":
+        return text
+
+    end_idx = idx + 1
+    while end_idx < len(lines) and lines[end_idx].strip() != "---":
+        end_idx += 1
+    if end_idx >= len(lines):
+        return text
+
+    fm_lines = lines[idx + 1 : end_idx]
+    normalized: list[str] = []
+    pos = 0
+    while pos < len(fm_lines):
+        line = fm_lines[pos]
+        stripped = line.strip()
+        match = re.match(r"^globs\s*:\s*(.*)$", stripped)
+        if not match:
+            normalized.append(line)
+            pos += 1
+            continue
+
+        rest = match.group(1).strip()
+        if rest.startswith("[") and rest.endswith("]"):
+            inner = rest[1:-1].strip()
+            items = [part for part in inner.split(",")] if inner else []
+            normalized.append(normalize_globs_value(items) + "\n")
+            pos += 1
+            continue
+        if rest == "":
+            items = []
+            look = pos + 1
+            while look < len(fm_lines):
+                item_match = re.match(r"^\s*-\s+(.*)$", fm_lines[look])
+                if not item_match:
+                    break
+                items.append(item_match.group(1))
+                look += 1
+            if items:
+                normalized.append(normalize_globs_value(items) + "\n")
+                pos = look
+                continue
+        normalized.append(line)
+        pos += 1
+
+    return "".join(lines[: idx + 1]) + "".join(normalized) + "".join(lines[end_idx:])
+
+
+def emit_antigravity_rules(rule_paths: list[Path], rules_dir: Path) -> None:
+    """Emit named rule files preserving YAML triggers instead of forcing always-on AGENTS.md."""
+    used_names: set[str] = set()
     for rule_path in rule_paths:
-        body = strip_yaml_frontmatter(rule_path.read_text(encoding="utf-8")).strip()
-        if body:
-            sections.append(body)
-    return "\n\n---\n\n".join(sections) + ("\n" if sections else "")
+        content = normalize_antigravity_rule_frontmatter(rule_path.read_text(encoding="utf-8"))
+        if not content.strip():
+            continue
+        target_name = rule_path.name
+        if target_name in used_names:
+            scope_prefix = rule_path.parent.parent.name if rule_path.parent.name == "rules" else rule_path.parent.name
+            target_name = f"{scope_prefix}-{rule_path.name}"
+        # Keep distinct filenames if even prefixed names collide.
+        counter = 2
+        base_stem = Path(target_name).stem
+        suffix = Path(target_name).suffix
+        while target_name in used_names:
+            target_name = f"{base_stem}-{counter}{suffix}"
+            counter += 1
+        used_names.add(target_name)
+        rules_dir.mkdir(parents=True, exist_ok=True)
+        (rules_dir / target_name).write_text(content if content.endswith("\n") else content + "\n", encoding="utf-8")
 
 
 def emit_antigravity(info: dict[str, Any], output_dir: Path) -> str:
@@ -394,11 +492,7 @@ def emit_antigravity(info: dict[str, Any], output_dir: Path) -> str:
     write_json(output_dir / "plugin.json", clean_manifest)
 
     if info["rules"]:
-        rules_md = build_consolidated_rules_md([Path(p) for p in info["rules"]])
-        if rules_md:
-            rules_out = output_dir / "rules" / "AGENTS.md"
-            rules_out.parent.mkdir(parents=True, exist_ok=True)
-            rules_out.write_text(rules_md, encoding="utf-8")
+        emit_antigravity_rules([Path(p) for p in info["rules"]], output_dir / "rules")
 
     if info["mcp_file"]:
         shutil.copy2(Path(info["mcp_file"]), output_dir / "mcp_config.json")

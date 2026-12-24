@@ -109,9 +109,10 @@ class CanonicalPluginSyncTest(unittest.TestCase):
 
             self.assertTrue((p_root / "skills" / "compose-architect" / "SKILL.md").is_file())
             self.assertTrue((p_root / "skills" / "sops-age" / "SKILL.md").is_file())
-            rules_text = (p_root / "rules" / "AGENTS.md").read_text(encoding="utf-8")
+            self.assertFalse((p_root / "rules" / "AGENTS.md").exists())
+            rules_text = (p_root / "rules" / "sops-age-rules.md").read_text(encoding="utf-8")
             self.assertIn("# SOPS Rule", rules_text)
-            self.assertNotIn("trigger: model_decision", rules_text)
+            self.assertIn("trigger: model_decision", rules_text)
             self.assertTrue((p_root / "mcp_config.json").is_file())
             self.assertTrue((p_root / "hooks.json").is_file())
 
@@ -185,6 +186,57 @@ class CanonicalPluginSyncTest(unittest.TestCase):
             after = agents_md.read_text(encoding="utf-8")
             self.assertIn("Preserve me.", after)
             self.assertNotIn("AGENT_TOOLKIT_START", after)
+
+    def test_antigravity_rule_globs_arrays_normalized_and_collisions_avoided(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            toolkit_root, plugin_dir = _make_fake_toolkit(Path(tmp) / "toolkit")
+            _write_file(
+                toolkit_root / "infra" / "tf" / "rules" / "shared.md",
+                '---\ntrigger: glob\nglobs: ["**/*.tf", "**/*.tfvars"]\ndescription: "TF rule"\n---\n# TF Rule\n',
+            )
+            _write_file(
+                toolkit_root / "infra" / "yaml" / "rules" / "shared.md",
+                "---\ntrigger: glob\nglobs:\n  - \"**/*.yml\"\n  - \"**/*.yaml\"\ndescription: \"YAML rule\"\n---\n# YAML Rule\n",
+            )
+            manifest = json.loads((plugin_dir / "plugin.json").read_text(encoding="utf-8"))
+            manifest["rules"].extend(
+                [
+                    "infra/tf/rules/shared.md",
+                    "infra/yaml/rules/shared.md",
+                ]
+            )
+            _write_file(plugin_dir / "plugin.json", json.dumps(manifest, indent=2))
+
+            target = Path(tmp) / "app"
+            self._run_context(
+                toolkit_root, "-w", "plugins/docker-ops", "--tool", "antigravity", "--target", str(target)
+            )
+            rules_dir = target / ".agents" / "plugins" / "docker-ops" / "rules"
+            self.assertEqual(sorted(p.name for p in rules_dir.glob("*.md")), ["shared.md", "sops-age-rules.md", "yaml-shared.md"])
+            self.assertIn('globs: "**/*.tf, **/*.tfvars"', (rules_dir / "shared.md").read_text(encoding="utf-8"))
+            self.assertIn('globs: "**/*.yml, **/*.yaml"', (rules_dir / "yaml-shared.md").read_text(encoding="utf-8"))
+
+    def test_validate_plugin_warns_on_always_on_rule_without_failing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            toolkit_root, plugin_dir = _make_fake_toolkit(Path(tmp) / "toolkit")
+            _write_file(
+                toolkit_root / "shared" / "demo" / "rules" / "global-always.md",
+                '---\ntrigger: always_on\ndescription: "Always rule"\n---\n# Always\n',
+            )
+            manifest = json.loads((plugin_dir / "plugin.json").read_text(encoding="utf-8"))
+            manifest["rules"].append("shared/demo/rules/global-always.md")
+            _write_file(plugin_dir / "plugin.json", json.dumps(manifest, indent=2))
+
+            res = subprocess.run(
+                ["python3", str(VALIDATOR), str(plugin_dir), "--toolkit-root", str(toolkit_root)],
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            payload = json.loads(res.stdout)
+            self.assertTrue(payload["valid"])
+            self.assertTrue(any("always_on" in w for w in payload["warnings"]))
 
     def test_modified_plugin_is_preserved_without_force(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -17,10 +17,10 @@
       "id": 2,
       "name": "Antigravity Clean Manifest Compilation",
       "prompt": "Compile plugins/docker-ops for --tool antigravity.",
-      "expected_output": "Emits .agents/plugins/docker-ops/ with clean plugin.json (selector keys stripped), skills/<name>/SKILL.md, consolidated frontmatter-stripped rules/AGENTS.md, optional mcp_config.json, and hooks.json at plugin root.",
+      "expected_output": "Emits .agents/plugins/docker-ops/ with clean plugin.json (selector keys stripped), skills/<name>/SKILL.md, named frontmatter-preserved rules/<rule>.md (globs normalized to comma-separated strings), optional mcp_config.json, and hooks.json at plugin root.",
       "assertions": [
         "Strips internal skills/rules/mcp/hooks keys from emitted Antigravity plugin.json",
-        "Consolidates frontmatter-stripped rules into rules/AGENTS.md",
+        "Emits named rules/<rule>.md preserving YAML frontmatter triggers (and comma-separated globs strings)",
         "Places mcp_config.json and hooks.json at plugin root"
       ],
       "files": []

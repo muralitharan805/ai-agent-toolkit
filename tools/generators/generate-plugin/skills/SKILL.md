@@ -29,7 +29,7 @@ Progress:
 1. **Virtual Composition First (`skills[]` / `rules[]`):** Reference existing toolkit modules by relative selector (e.g., `"infra/docker/compose-architect"`). Do **not** duplicate existing `SKILL.md` or rule files inside `plugins/<name>/`.
 2. **No God Skills:** A plugin is the **deployment boundary** (toggle on/off as one unit); each skill remains the **context boundary** (loaded lazily on demand).
 3. **Zero Secrets in `mcp.json` / `hooks.json`:** Use public HTTPS URLs or `${ENV_VAR}` placeholders only — never real API keys, bearer tokens, or private keys.
-4. **Cross-Agent Compilation:** Leave tool-specific layouts (`plugin.json` vs `.claude-plugin/plugin.json` vs `.codex-plugin/plugin.json`, `mcp_config.json` vs `.mcp.json`, `rules/AGENTS.md` vs `CLAUDE.md`/`AGENTS.md` envelopes) to `bin/plugin_compiler.py`.
+4. **Cross-Agent Compilation:** Leave tool-specific layouts (`plugin.json` vs `.claude-plugin/plugin.json` vs `.codex-plugin/plugin.json`, `mcp_config.json` vs `.mcp.json`, named frontmatter-preserved `rules/<rule>.md` vs `CLAUDE.md`/`AGENTS.md` envelopes) to `bin/plugin_compiler.py`.
 
 ---
 
@@ -51,3 +51,4 @@ python3 tools/generators/generate-plugin/skills/scripts/validate_plugin.py plugi
 - **Rules Portability on Claude Code / Codex:** Neither Claude Code nor Codex plugin folders have a native `rules/` directory; `bin/context.sh` automatically merges plugin `rules[]` into tagged envelopes in `CLAUDE.md` (Claude) or `AGENTS.md` (Codex).
 - **Activation Differences:** Antigravity auto-discovers `.agents/plugins/<name>/`; Claude Code uses `claude --plugin-dir <path>`; Codex registers `.codex-plugin/plugin.json` as a local plugin root.
 - **No Parent Traversal:** Relative paths inside `plugin.json` (`mcp`, `hooks`) must stay inside the plugin directory without `..` or symlinks.
+- **Avoid `trigger: always_on` in Global Plugin Rules:** In Antigravity, an `always_on` rule inside an enabled global plugin injects into *every* conversation across all projects; prefer `model_decision` or `glob` (`validate_plugin.py` emits a non-blocking warning).
